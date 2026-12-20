@@ -1,0 +1,77 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { SEED_AESTHETICS, SEED_COLLECTIONS, SEED_OUTFITS } from '../server/seedData.mjs';
+
+const siteUrl = (
+  process.env.VITE_SITE_URL ||
+  process.env.CF_PAGES_URL ||
+  'http://localhost:5173'
+).replace(/\/$/, '');
+const dbPath = process.env.THREADS_DB_PATH || process.env.OFFSCRIPT_DB_PATH || './data/threads.sqlite';
+
+let outfitSlugs = [];
+let aestheticSlugs = [];
+let collectionSlugs = [];
+
+if (fs.existsSync(dbPath) && !process.env.CF_PAGES) {
+  try {
+    const { createDatabase } = await import('../server/db.mjs');
+    const db = createDatabase(dbPath);
+    outfitSlugs = db.prepare('SELECT slug, updated_at FROM outfits WHERE is_published = 1').all();
+    aestheticSlugs = db.prepare('SELECT slug, updated_at FROM aesthetics WHERE is_published = 1').all();
+    collectionSlugs = db.prepare('SELECT slug, updated_at FROM collections WHERE is_published = 1').all();
+  } catch {
+    // Fallback cleanly to canonical seed entries if node:sqlite is unavailable in CI
+  }
+}
+
+if (outfitSlugs.length === 0) {
+  outfitSlugs = SEED_OUTFITS.filter((o) => o.is_published).map((o) => ({
+    slug: o.slug,
+    updated_at: o.published_at || '2026-12-17',
+  }));
+  aestheticSlugs = SEED_AESTHETICS.filter((a) => a.is_published).map((a) => ({
+    slug: a.slug,
+    updated_at: '2026-12-17',
+  }));
+  collectionSlugs = SEED_COLLECTIONS.filter((c) => c.is_published).map((c) => ({
+    slug: c.slug,
+    updated_at: '2026-12-17',
+  }));
+}
+
+const staticRoutes = ['/', '/discover', '/aesthetics', '/collections', '/saved', '/about', '/contact', '/privacy', '/terms'];
+
+const urls = [
+  ...staticRoutes.map((route) => ({ loc: `${siteUrl}${route}`, changefreq: 'weekly', priority: route === '/' ? '1.0' : '0.8' })),
+  ...outfitSlugs.map((r) => ({ loc: `${siteUrl}/outfit/${r.slug}`, lastmod: r.updated_at?.slice(0, 10), changefreq: 'monthly', priority: '0.9' })),
+  ...aestheticSlugs.map((r) => ({ loc: `${siteUrl}/aesthetics/${r.slug}`, lastmod: r.updated_at?.slice(0, 10), changefreq: 'weekly', priority: '0.8' })),
+  ...collectionSlugs.map((r) => ({ loc: `${siteUrl}/collections/${r.slug}`, lastmod: r.updated_at?.slice(0, 10), changefreq: 'weekly', priority: '0.8' })),
+];
+
+const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls
+  .map(
+    (u) => `  <url>
+    <loc>${u.loc}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`
+  )
+  .join('\n')}
+</urlset>
+`;
+
+const robotsTxt = `User-agent: *
+Allow: /
+Disallow: /studio
+Disallow: /studio/
+
+Sitemap: ${siteUrl}/sitemap.xml
+`;
+
+fs.mkdirSync(path.resolve('./public'), { recursive: true });
+fs.writeFileSync(path.resolve('./public/sitemap.xml'), sitemapXml);
+fs.writeFileSync(path.resolve('./public/robots.txt'), robotsTxt);
+console.log(`Generated public/sitemap.xml (${urls.length} URLs) and public/robots.txt`);

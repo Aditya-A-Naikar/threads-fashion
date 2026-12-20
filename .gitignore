@@ -1,0 +1,41 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Local environment files & secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+
+# Local runtime state & caches
+.wrangler/
+supabase/.temp/
+supabase/.branches/
+data/
+uploads/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+.cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
