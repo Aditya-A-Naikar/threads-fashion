@@ -57,7 +57,7 @@ export function CollectionDetailPage() {
   return (
     <>
       <SeoHead
-        title={`${collection.title} — ${settings.brand_name || 'THREADS'}`}
+        title={`${collection.title} — ${settings.brand_name || 'THREADZZ'}`}
         description={collection.description}
         path={`/collections/${collection.slug}`}
         image={collection.cover_image}

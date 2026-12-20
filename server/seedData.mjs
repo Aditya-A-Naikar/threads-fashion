@@ -2,8 +2,8 @@
 // No fake social URLs, no fake testimonials, no fake store inventory/prices.
 
 export const SEED_SETTINGS = {
-  brand_name: 'THREADS',
-  logo_text: 'THREADS',
+  brand_name: 'THREADZZ',
+  logo_text: 'THREADZZ',
   tagline: 'Your style. Your rules. No repeats.',
   website_description:
     'An independent Gen Z fashion editorial and outfit discovery archive. Curated daily silhouettes, street aesthetics, and pin-ready styling references.',
@@ -18,7 +18,7 @@ export const SEED_SETTINGS = {
   featured_collection_slug: 'the-outerwear-edit',
   about_heading: 'Dressing without the script.',
   about_intro:
-    'THREADS is an independent digital fashion publication and outfit index built around how Gen Z actually gets dressed—layered, unhurried, and allergic to repeat formulas.',
+    'THREADZZ is an independent digital fashion publication and outfit index built around how Gen Z actually gets dressed—layered, unhurried, and allergic to repeat formulas.',
   about_story:
     'We treat everyday street style with the framing of a print magazine and the utility of a living moodboard. Every silhouette in the archive is broken down by proportion, palette, season, and styling note—never gated behind checkout flows or retail clutter. Built to travel cleanly between your morning mirror check and your Pinterest boards.',
   about_image: '/images/about-editorial.jpg',
@@ -208,7 +208,7 @@ function makeOutfit({
     is_published,
     published_at,
     save_count,
-    seo_title: `${title} | THREADS`,
+    seo_title: `${title} | THREADZZ`,
     seo_description: description,
     media: media || [{ image_url: cover_image, alt_text: title, display_order: 1 }],
     items: items || [],
@@ -216,7 +216,7 @@ function makeOutfit({
 }
 
 export const SEED_OUTFITS = [
-  // Original 12 published entries (0001..0012) + draft (0013) preserved with upgraded silhouette & THREADS SEO
+  // Original 12 published entries (0001..0012) + draft (0013) preserved with upgraded silhouette & THREADZZ SEO
   makeOutfit({
     n: 1,
     title: 'Charcoal Overcoat & Wide Vintage Denim',

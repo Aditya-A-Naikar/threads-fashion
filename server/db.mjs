@@ -212,13 +212,13 @@ function syncSeedsAndUpgrade(db) {
     insertSetting.run(crypto.randomUUID(), key, JSON.stringify(val));
   }
 
-  // Migrate legacy OFFSCRIPT / THREADZZZ branding values cleanly without overwriting social URLs or custom copy
+  // Migrate legacy OFFSCRIPT / THREADS / THREADZZZ branding values cleanly without overwriting social URLs or custom copy
   db.prepare(
-    "UPDATE site_settings SET setting_value = ?, updated_at = datetime('now') WHERE setting_key IN ('brand_name', 'logo_text') AND setting_value IN (?, ?)"
-  ).run(JSON.stringify(SEED_SETTINGS.brand_name), JSON.stringify('OFFSCRIPT'), JSON.stringify('THREADZZZ'));
+    "UPDATE site_settings SET setting_value = ?, updated_at = datetime('now') WHERE setting_key IN ('brand_name', 'logo_text') AND setting_value IN (?, ?, ?)"
+  ).run(JSON.stringify(SEED_SETTINGS.brand_name), JSON.stringify('OFFSCRIPT'), JSON.stringify('THREADZZZ'), JSON.stringify('THREADS'));
 
   db.prepare(
-    "UPDATE site_settings SET setting_value = ?, updated_at = datetime('now') WHERE setting_key = 'about_intro' AND (setting_value LIKE '%OFFSCRIPT%' OR setting_value LIKE '%THREADZZZ%')"
+    "UPDATE site_settings SET setting_value = ?, updated_at = datetime('now') WHERE setting_key = 'about_intro' AND (setting_value LIKE '%OFFSCRIPT%' OR setting_value LIKE '%THREADZZZ%' OR setting_value LIKE '%THREADS %')"
   ).run(JSON.stringify(SEED_SETTINGS.about_intro));
 
   db.prepare(
@@ -259,8 +259,8 @@ function syncSeedsAndUpgrade(db) {
   const updSeedOutfit = db.prepare(`
     UPDATE outfits
     SET silhouette = CASE WHEN silhouette = '' THEN ? ELSE silhouette END,
-        seo_title = replace(replace(seo_title, 'OFFSCRIPT', 'THREADS'), 'THREADZZZ', 'THREADS'),
-        seo_description = replace(replace(seo_description, 'OFFSCRIPT', 'THREADS'), 'THREADZZZ', 'THREADS')
+        seo_title = replace(replace(replace(seo_title, 'OFFSCRIPT', 'THREADZZ'), 'THREADZZZ', 'THREADZZ'), '| THREADS', '| THREADZZ'),
+        seo_description = replace(replace(seo_description, 'OFFSCRIPT', 'THREADZZ'), 'THREADZZZ', 'THREADZZ')
     WHERE id = ?
   `);
   const insMedia = db.prepare(`

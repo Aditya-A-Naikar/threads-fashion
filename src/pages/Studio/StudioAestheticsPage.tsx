@@ -129,7 +129,7 @@ export function StudioAestheticsPage() {
 
   return (
     <>
-      <SeoHead title="Aesthetics — THREADS Studio" description="Manage aesthetics" noIndex />
+      <SeoHead title="Aesthetics — THREADZZ Studio" description="Manage aesthetics" noIndex />
 
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

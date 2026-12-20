@@ -106,7 +106,7 @@ export function OutfitDetailPage() {
   return (
     <>
       <SeoHead
-        title={outfit.seo_title || `${outfit.title} — ${settings.brand_name || 'THREADS'}`}
+        title={outfit.seo_title || `${outfit.title} — ${settings.brand_name || 'THREADZZ'}`}
         description={outfit.seo_description || outfit.description}
         path={`/outfit/${outfit.slug}`}
         image={outfit.cover_image}
@@ -120,7 +120,7 @@ export function OutfitDetailPage() {
           datePublished: outfit.published_at || outfit.created_at,
           publisher: {
             '@type': 'Organization',
-            name: settings.brand_name || 'THREADS',
+            name: settings.brand_name || 'THREADZZ',
           },
         }}
       />

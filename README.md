@@ -1,6 +1,6 @@
-# THREADS — Gen Z Fashion Editorial & Outfit Discovery Platform
+# THREADZZ — Gen Z Fashion Editorial & Outfit Discovery Platform
 
-THREADS is an independent digital Gen Z fashion publication, outfit archive, and Pinterest-oriented discovery platform.
+THREADZZ is an independent digital Gen Z fashion publication, outfit archive, and Pinterest-oriented discovery platform.
 
 ## Architecture Overview
 
@@ -36,6 +36,7 @@ THREADS is an independent digital Gen Z fashion publication, outfit archive, and
    - `supabase/migrations/202612160003_rpc_functions.sql`
    - `supabase/migrations/202612160004_threads_collections_expansion.sql`
    - `supabase/migrations/202612200001_security_and_fk_indexes.sql`
+   - `supabase/migrations/202612200002_threadzz_rebrand.sql`
 3. Load initial editorial seed entries:
    - `supabase/seed.sql`
 4. Create your first administrator safely:

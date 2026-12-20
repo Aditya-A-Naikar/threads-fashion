@@ -18,7 +18,7 @@ export function AestheticsPage() {
   return (
     <>
       <SeoHead
-        title={`Aesthetics Directory — ${settings.brand_name || 'THREADS'}`}
+        title={`Aesthetics Directory — ${settings.brand_name || 'THREADZZ'}`}
         description="Explore Gen Z fashion aesthetics from Streetwear and Y2K to Quiet Luxury, Gorpcore, Clean Girl, and Coquette."
         path="/aesthetics"
       />

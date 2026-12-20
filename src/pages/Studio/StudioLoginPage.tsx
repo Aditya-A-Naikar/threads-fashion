@@ -60,17 +60,17 @@ export function StudioLoginPage() {
   return (
     <>
       <SeoHead
-        title={`Studio Sign In — ${settings.brand_name || 'THREADS'}`}
-        description="Private administrator access for THREADS Studio."
+        title={`Studio Sign In — ${settings.brand_name || 'THREADZZ'}`}
+        description="Private administrator access for THREADZZ Studio."
         path="/studio/login"
         noIndex
       />
 
       <div className="flex min-h-screen flex-col justify-between bg-[#F5F2EC] px-4 py-10 sm:px-6">
         <div className="mx-auto flex w-full max-w-md items-center justify-between border-b border-[#D8D1C5] pb-4">
-          <Link to="/" aria-label="THREADS home">
+          <Link to="/" aria-label="THREADZZ home">
             <ThreadsLogo
-              customText={settings.logo_text || settings.brand_name || 'THREADS'}
+              customText={settings.logo_text || settings.brand_name || 'THREADZZ'}
               variant="light"
               size="sm"
             />

@@ -34,7 +34,7 @@ export function NewsletterForm({ compact = false, idPrefix = 'nl' }: NewsletterF
     try {
       const res = await subscribeNewsletter({ email: trimmed, consent, website });
       if (res.status === 'already_subscribed') {
-        setFeedback('You are already on the THREADS dispatch list.');
+        setFeedback('You are already on the THREADZZ dispatch list.');
       } else if (res.status === 'resubscribed') {
         setFeedback('Welcome back—your editorial subscription is active again.');
       } else {
@@ -88,7 +88,7 @@ export function NewsletterForm({ compact = false, idPrefix = 'nl' }: NewsletterF
           onChange={(e) => setConsent(e.target.checked)}
           className="mt-0.5 h-3.5 w-3.5 border border-[#898680] accent-[#6E2530]"
         />
-        <span>I agree to receive THREADS outfit dispatches and have read the Privacy Policy.</span>
+        <span>I agree to receive THREADZZ outfit dispatches and have read the Privacy Policy.</span>
       </label>
 
       {error && (

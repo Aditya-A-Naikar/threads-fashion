@@ -38,7 +38,7 @@ export function StudioOverviewPage() {
 
   return (
     <>
-      <SeoHead title="Overview — THREADS Studio" description="Studio editorial overview" noIndex />
+      <SeoHead title="Overview — THREADZZ Studio" description="Studio editorial overview" noIndex />
 
       <div className="space-y-10">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

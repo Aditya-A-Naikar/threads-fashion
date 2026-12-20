@@ -22,9 +22,9 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
           {/* Brand Column */}
           <div className="space-y-4 md:col-span-4">
-            <Link to="/" className="inline-block" aria-label="THREADS home">
+            <Link to="/" className="inline-block" aria-label="THREADZZ home">
               <ThreadsLogo
-                customText={settings.logo_text || settings.brand_name || 'THREADS'}
+                customText={settings.logo_text || settings.brand_name || 'THREADZZ'}
                 variant="light"
                 size="lg"
               />
@@ -103,7 +103,7 @@ export function Footer() {
         {/* Bottom Legal Rule */}
         <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#D8D1C5] pt-6 text-xs text-[#898680] sm:flex-row sm:items-center">
           <p>
-            © {year} {settings.brand_name || 'THREADS'}. Digital Gen Z fashion archive.
+            © {year} {settings.brand_name || 'THREADZZ'}. Digital Gen Z fashion archive.
           </p>
           <div className="flex flex-wrap items-center gap-6">
             <Link to="/privacy" className="hover:text-[#171717]">Privacy Policy</Link>

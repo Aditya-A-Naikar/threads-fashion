@@ -105,7 +105,7 @@ export function StudioMediaPage() {
 
   return (
     <>
-      <SeoHead title="Media Library — THREADS Studio" description="Manage uploaded editorial images" noIndex />
+      <SeoHead title="Media Library — THREADZZ Studio" description="Manage uploaded editorial images" noIndex />
 
       <div className="space-y-8">
         <div className="border-b border-[#D8D1C5] pb-6">

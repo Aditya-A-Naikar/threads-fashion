@@ -179,7 +179,7 @@ export function StudioCollectionsPage() {
 
   return (
     <>
-      <SeoHead title="Collections — THREADS Studio" description="Manage collections" noIndex />
+      <SeoHead title="Collections — THREADZZ Studio" description="Manage collections" noIndex />
 
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

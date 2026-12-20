@@ -43,8 +43,8 @@ export function ContactPage() {
   return (
     <>
       <SeoHead
-        title={`Contact — ${settings.brand_name || 'THREADS'}`}
-        description="Reach the THREADS editorial desk for styling submissions, collaborations, and credit requests."
+        title={`Contact — ${settings.brand_name || 'THREADZZ'}`}
+        description="Reach the THREADZZ editorial desk for styling submissions, collaborations, and credit requests."
         path="/contact"
       />
 

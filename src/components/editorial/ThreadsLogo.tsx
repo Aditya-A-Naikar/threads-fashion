@@ -13,8 +13,8 @@ export function ThreadsLogo({
   size = 'md',
   className,
 }: ThreadsLogoProps) {
-  const normalized = (customText || 'THREADS').trim();
-  const isDefaultBrand = normalized.toUpperCase() === 'THREADS';
+  const normalized = (customText || 'THREADZZ').trim();
+  const isDefaultBrand = normalized.toUpperCase() === 'THREADZZ';
 
   const sizeClasses = {
     sm: 'text-xl sm:text-2xl',
@@ -40,14 +40,14 @@ export function ThreadsLogo({
   if (variant === 'lavender-badge') {
     return (
       <span
-        aria-label="THREADS"
+        aria-label="THREADZZ"
         className={clsx(
           'inline-flex items-center bg-[#171717] px-3 py-1.5 text-[#DDD3F3] leading-none whitespace-nowrap',
           className
         )}
       >
         <span className="font-editorial font-semibold tracking-[0.16em] uppercase not-italic text-lg sm:text-xl">
-          THREADS
+          THREADZZ
         </span>
       </span>
     );
@@ -55,7 +55,7 @@ export function ThreadsLogo({
 
   return (
     <span
-      aria-label="THREADS"
+      aria-label="THREADZZ"
       className={clsx(
         'inline-flex items-center gap-2.5 leading-none whitespace-nowrap select-none',
         className
@@ -82,7 +82,7 @@ export function ThreadsLogo({
           sizeClasses[size]
         )}
       >
-        THREADS
+        THREADZZ
       </span>
     </span>
   );

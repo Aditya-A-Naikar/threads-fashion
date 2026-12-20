@@ -4,7 +4,7 @@ import { SeoHead } from '@/components/editorial/SeoHead';
 
 export function PrivacyPolicyPage() {
   const { settings } = useSiteSettings();
-  const brand = settings.brand_name || 'THREADS';
+  const brand = settings.brand_name || 'THREADZZ';
 
   return (
     <>
@@ -45,7 +45,7 @@ export function PrivacyPolicyPage() {
 
 export function TermsPage() {
   const { settings } = useSiteSettings();
-  const brand = settings.brand_name || 'THREADS';
+  const brand = settings.brand_name || 'THREADZZ';
 
   return (
     <>

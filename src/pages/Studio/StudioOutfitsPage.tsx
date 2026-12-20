@@ -359,7 +359,7 @@ export function StudioOutfitsPage() {
 
   return (
     <>
-      <SeoHead title="Outfits — THREADS Studio" description="Manage outfits" noIndex />
+      <SeoHead title="Outfits — THREADZZ Studio" description="Manage outfits" noIndex />
 
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

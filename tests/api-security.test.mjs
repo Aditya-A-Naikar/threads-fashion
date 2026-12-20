@@ -279,7 +279,7 @@ test('Newsletter, Contact, Events, and Admin CRUD + Image Upload Validation', as
     const settingsRes = await fetch(`${ctx.baseUrl}/api/settings`);
     assert.equal(settingsRes.status, 200);
     const settingsData = await settingsRes.json();
-    assert.equal(settingsData.settings.brand_name, 'THREADS');
+    assert.equal(settingsData.settings.brand_name, 'THREADZZ');
     assert.equal(settingsData.settings.pinterest_url, '');
 
     // Record Pinterest share & save events and verify studio overview telemetry
@@ -363,7 +363,7 @@ test('Additive database upgrade preserves custom social settings and moves dayti
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     try {
       const settings = (await (await fetch(`${baseUrl}/api/settings`)).json()).settings;
-      assert.equal(settings.brand_name, 'THREADS');
+      assert.equal(settings.brand_name, 'THREADZZ');
       assert.equal(settings.pinterest_url, 'https://pinterest.com/customthreads');
 
       const city = (await (await fetch(`${baseUrl}/api/collections/city-nights`)).json()).collection;

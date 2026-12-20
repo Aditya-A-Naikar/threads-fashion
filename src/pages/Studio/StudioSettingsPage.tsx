@@ -69,7 +69,7 @@ export function StudioSettingsPage() {
 
   return (
     <>
-      <SeoHead title="Site Settings — THREADS Studio" description="Configure brand and Pinterest settings" noIndex />
+      <SeoHead title="Site Settings — THREADZZ Studio" description="Configure brand and Pinterest settings" noIndex />
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-10">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

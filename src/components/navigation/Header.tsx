@@ -54,10 +54,10 @@ export function Header() {
             to="/"
             onClick={() => setMobileOpen(false)}
             className="shrink-0 py-1"
-            aria-label="THREADS home"
+            aria-label="THREADZZ home"
           >
             <ThreadsLogo
-              customText={settings.logo_text || settings.brand_name || 'THREADS'}
+              customText={settings.logo_text || settings.brand_name || 'THREADZZ'}
               variant="light"
               size="md"
             />

@@ -1390,6 +1390,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.THREADS_API_PORT || process.env.OFFSCRIPT_API_PORT || 8787);
   const { server } = createThreadsServer();
   server.listen(port, '127.0.0.1', () => {
-    console.log(`THREADS parity API listening on http://127.0.0.1:${port}`);
+    console.log(`THREADZZ parity API listening on http://127.0.0.1:${port}`);
   });
 }

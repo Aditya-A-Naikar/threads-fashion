@@ -12,7 +12,7 @@ export function AboutPage() {
   return (
     <>
       <SeoHead
-        title={`About — ${settings.brand_name || 'THREADS'}`}
+        title={`About — ${settings.brand_name || 'THREADZZ'}`}
         description={settings.about_intro || settings.website_description}
         path="/about"
         image={settings.about_image}

@@ -18,7 +18,7 @@ export function CollectionsPage() {
   return (
     <>
       <SeoHead
-        title={`Editorial Collections — ${settings.brand_name || 'THREADS'}`}
+        title={`Editorial Collections — ${settings.brand_name || 'THREADZZ'}`}
         description="Curated outfit chapters across City Nights, Back-to-Campus Fits, The Outerwear Edit, The Denim Edit, Soft Minimalism, and Streetwear Files."
         path="/collections"
       />

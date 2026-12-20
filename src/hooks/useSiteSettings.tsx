@@ -4,8 +4,8 @@ import { fetchSiteSettings } from '@/services/api';
 import type { SiteSettings } from '@/types';
 
 const DEFAULT_SETTINGS: SiteSettings = {
-  brand_name: 'THREADS',
-  logo_text: 'THREADS',
+  brand_name: 'THREADZZ',
+  logo_text: 'THREADZZ',
   tagline: 'Your style. Your rules. No repeats.',
   website_description:
     'An independent Gen Z fashion editorial and outfit discovery archive. Curated daily silhouettes, street aesthetics, outerwear studies, and pin-ready styling references.',
@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
   featured_collection_slug: 'the-outerwear-edit',
   about_heading: 'Dressing without the script.',
   about_intro:
-    'THREADS is an independent digital fashion publication and outfit index built around how Gen Z actually gets dressed—layered, unhurried, and allergic to repeat formulas.',
+    'THREADZZ is an independent digital fashion publication and outfit index built around how Gen Z actually gets dressed—layered, unhurried, and allergic to repeat formulas.',
   about_story:
     'We treat everyday street style with the framing of a print magazine and the utility of a living moodboard.',
   about_image: '/images/about-editorial.jpg',

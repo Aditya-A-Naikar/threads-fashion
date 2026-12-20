@@ -66,7 +66,7 @@ export function HomePage() {
   return (
     <>
       <SeoHead
-        title={`${settings.brand_name || 'THREADS'} — ${settings.tagline || 'Gen Z Fashion Editorial & Outfit Discovery'}`}
+        title={`${settings.brand_name || 'THREADZZ'} — ${settings.tagline || 'Gen Z Fashion Editorial & Outfit Discovery'}`}
         description={settings.website_description}
         path="/"
         image={settings.hero_image}
@@ -539,7 +539,7 @@ export function HomePage() {
               Save the fit. Make it yours.
             </h2>
             <p className="max-w-lg text-base leading-relaxed text-[#30302E]">
-              Your next outfit idea is one pin away. Every THREADS page is composed around
+              Your next outfit idea is one pin away. Every THREADZZ page is composed around
               2:3 and 4:5 vertical styling frames with direct one-click pinning.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">

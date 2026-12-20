@@ -73,7 +73,7 @@ export function DiscoverPage() {
   return (
     <>
       <SeoHead
-        title={`Discover Outfits — ${settings.brand_name || 'THREADS'}`}
+        title={`Discover Outfits — ${settings.brand_name || 'THREADZZ'}`}
         description="Search and filter Gen Z outfits by aesthetic, clothing style, silhouette, colour palette, season, and occasion."
         path="/discover"
       />

@@ -42,7 +42,7 @@ export function AestheticDetailPage() {
   return (
     <>
       <SeoHead
-        title={`${aesthetic.name} Outfits — ${settings.brand_name || 'THREADS'}`}
+        title={`${aesthetic.name} Outfits — ${settings.brand_name || 'THREADZZ'}`}
         description={aesthetic.description}
         path={`/aesthetics/${aesthetic.slug}`}
         image={aesthetic.cover_image}

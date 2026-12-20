@@ -33,7 +33,7 @@ export function StudioInboxPage() {
 
   return (
     <>
-      <SeoHead title="Inbox & Dispatch — THREADS Studio" description="Contact messages and subscribers" noIndex />
+      <SeoHead title="Inbox & Dispatch — THREADZZ Studio" description="Contact messages and subscribers" noIndex />
 
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">

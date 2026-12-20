@@ -8,8 +8,8 @@ export function NotFoundPage() {
   return (
     <>
       <SeoHead
-        title="Page Not Found — THREADS"
-        description="The requested page could not be located in the THREADS archive."
+        title="Page Not Found — THREADZZ"
+        description="The requested page could not be located in the THREADZZ archive."
         noIndex
       />
       <div className="mx-auto max-w-editorial px-4 py-20 sm:px-6 lg:px-10">

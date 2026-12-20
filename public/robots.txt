@@ -3,4 +3,4 @@ Allow: /
 Disallow: /studio
 Disallow: /studio/
 
-Sitemap: https://threads.pages.dev/sitemap.xml
+Sitemap: https://threads.aditya-naikar5002.workers.dev/sitemap.xml

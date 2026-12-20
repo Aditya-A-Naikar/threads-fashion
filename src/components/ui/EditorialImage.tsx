@@ -13,7 +13,7 @@ interface EditorialImageProps {
 const FALLBACK_SVG =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600"><rect width="400" height="600" fill="#EAE5DC"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#898680" font-family="Georgia,serif" font-size="18" letter-spacing="4">THREADS</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600"><rect width="400" height="600" fill="#EAE5DC"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#898680" font-family="Georgia,serif" font-size="18" letter-spacing="4">THREADZZ</text></svg>'
   );
 
 const ASPECT_CLASSES = {

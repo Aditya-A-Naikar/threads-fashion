@@ -28,8 +28,8 @@ export function SavedPage() {
   return (
     <>
       <SeoHead
-        title={`Saved Outfits — ${settings.brand_name || 'THREADS'}`}
-        description="Your personal THREADS outfit moodboard saved locally in your browser."
+        title={`Saved Outfits — ${settings.brand_name || 'THREADZZ'}`}
+        description="Your personal THREADZZ outfit moodboard saved locally in your browser."
         path="/saved"
       />
 

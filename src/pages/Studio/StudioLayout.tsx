@@ -57,9 +57,9 @@ export function StudioLayout() {
     <div className="flex h-full flex-col justify-between">
       <div>
         <div className="border-b border-[#D8D1C5] px-5 py-5">
-          <Link to="/" aria-label="THREADS home">
+          <Link to="/" aria-label="THREADZZ home">
             <ThreadsLogo
-              customText={settings.logo_text || settings.brand_name || 'THREADS'}
+              customText={settings.logo_text || settings.brand_name || 'THREADZZ'}
               variant="light"
               size="sm"
             />
