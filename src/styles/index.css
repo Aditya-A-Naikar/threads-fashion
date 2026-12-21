@@ -8,7 +8,7 @@
     --bg-bone: #EAE5DC;
     --ink: #171717;
     --charcoal: #30302E;
-    --muted: #898680;
+    --muted: #63605B;
     --accent-cherry: #6E2530;
     --hairline: #D8D1C5;
   }
@@ -21,7 +21,7 @@
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     background-color: var(--bg-ivory);
     color: var(--ink);
   }

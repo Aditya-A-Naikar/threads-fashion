@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { subscribeNewsletter } from '@/services/api';
 import { EditorialButton } from '@/components/ui/EditorialButton';
+
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 interface NewsletterFormProps {
   compact?: boolean;
@@ -21,8 +24,8 @@ export function NewsletterForm({ compact = false, idPrefix = 'nl' }: NewsletterF
     setFeedback('');
 
     const trimmed = email.trim();
-    if (!trimmed) {
-      setError('Please enter your email address.');
+    if (!trimmed || !EMAIL_RE.test(trimmed)) {
+      setError('Please enter a valid email address.');
       return;
     }
     if (!consent) {
@@ -74,7 +77,7 @@ export function NewsletterForm({ compact = false, idPrefix = 'nl' }: NewsletterF
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@domain.com"
-          className="w-full border border-[#D8D1C5] bg-[#F5F2EC] px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#898680] focus:border-[#171717] focus:outline-none"
+          className="w-full border border-[#D8D1C5] bg-[#F5F2EC] px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#63605B] focus:border-[#171717] focus:outline-none"
         />
         <EditorialButton type="submit" disabled={loading} className="shrink-0">
           {loading ? 'Saving…' : 'Subscribe'}
@@ -86,9 +89,15 @@ export function NewsletterForm({ compact = false, idPrefix = 'nl' }: NewsletterF
           type="checkbox"
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
-          className="mt-0.5 h-3.5 w-3.5 border border-[#898680] accent-[#6E2530]"
+          className="mt-0.5 h-3.5 w-3.5 border border-[#63605B] accent-[#6E2530]"
         />
-        <span>I agree to receive THREADZZ outfit dispatches and have read the Privacy Policy.</span>
+        <span>
+          I agree to receive THREADZZ outfit dispatches and have read the{' '}
+          <Link to="/privacy" className="underline hover:text-[#171717]">
+            Privacy Policy
+          </Link>
+          .
+        </span>
       </label>
 
       {error && (

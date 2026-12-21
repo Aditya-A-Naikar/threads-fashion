@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSiteSettings } from '@/services/api';
 import type { SiteSettings } from '@/types';
@@ -34,29 +34,48 @@ const DEFAULT_SETTINGS: SiteSettings = {
 interface SiteSettingsContextValue {
   settings: SiteSettings;
   isLoading: boolean;
+  dataUpdatedAt: number;
   refetch: () => void;
 }
 
 const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   settings: DEFAULT_SETTINGS,
   isLoading: false,
+  dataUpdatedAt: 0,
   refetch: () => undefined,
 });
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, dataUpdatedAt, refetch } = useQuery({
     queryKey: ['site-settings'],
     queryFn: fetchSiteSettings,
     staleTime: 60_000,
   });
 
-  const merged: SiteSettings = {
-    ...DEFAULT_SETTINGS,
-    ...(data || {}),
-  };
+  const merged = useMemo<SiteSettings>(
+    () => ({
+      ...DEFAULT_SETTINGS,
+      ...(data || {}),
+    }),
+    [data]
+  );
+
+  const stableRefetch = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
+  const value = useMemo<SiteSettingsContextValue>(
+    () => ({
+      settings: merged,
+      isLoading,
+      dataUpdatedAt,
+      refetch: stableRefetch,
+    }),
+    [merged, isLoading, dataUpdatedAt, stableRefetch]
+  );
 
   return (
-    <SiteSettingsContext.Provider value={{ settings: merged, isLoading, refetch: () => void refetch() }}>
+    <SiteSettingsContext.Provider value={value}>
       {children}
     </SiteSettingsContext.Provider>
   );

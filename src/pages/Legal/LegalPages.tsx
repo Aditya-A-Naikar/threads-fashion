@@ -14,7 +14,7 @@ export function PrivacyPolicyPage() {
         path="/privacy"
       />
       <article className="mx-auto max-w-3xl space-y-6 px-4 py-14 sm:px-6">
-        <p className="editorial-label text-[#898680]">LEGAL / PRIVACY POLICY</p>
+        <p className="editorial-label text-[#63605B]">LEGAL / PRIVACY POLICY</p>
         <h1 className="font-editorial text-5xl text-[#171717]">Privacy Policy</h1>
         <div className="space-y-4 text-sm leading-relaxed text-[#30302E]">
           <p>
@@ -23,7 +23,7 @@ export function PrivacyPolicyPage() {
           </p>
           <p>
             <strong>Saved Outfits:</strong> When you save an outfit without signing in, the
-            outfit identifier is stored locally in your browser&apos;s `localStorage`.
+            outfit identifier is stored locally in your browser&apos;s <code className="font-mono text-xs">localStorage</code>.
           </p>
           <p>
             <strong>Newsletter &amp; Contact:</strong> Email addresses submitted to the dispatch form
@@ -55,7 +55,7 @@ export function TermsPage() {
         path="/terms"
       />
       <article className="mx-auto max-w-3xl space-y-6 px-4 py-14 sm:px-6">
-        <p className="editorial-label text-[#898680]">LEGAL / TERMS OF USE</p>
+        <p className="editorial-label text-[#63605B]">LEGAL / TERMS OF USE</p>
         <h1 className="font-editorial text-5xl text-[#171717]">Terms of Use</h1>
         <div className="space-y-4 text-sm leading-relaxed text-[#30302E]">
           <p>

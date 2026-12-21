@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -16,6 +16,7 @@ import {
   deleteAdminCollection,
   fetchAdminCollections,
   fetchAdminOutfits,
+  patchAdminCollectionFlags,
   saveAdminCollection,
   uploadAdminImage,
 } from '@/services/api';
@@ -50,7 +51,16 @@ export function StudioCollectionsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const { data: collections = [], isLoading } = useQuery({
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewOpen]);
+
+  const { data: collections = [], isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['admin', 'collections'],
     queryFn: fetchAdminCollections,
   });
@@ -80,7 +90,7 @@ export function StudioCollectionsPage() {
         associated_entity_type: 'collection',
         associated_entity_id: editing.id || null,
       });
-      setEditing({ ...editing, cover_image: asset.public_url });
+      setEditing((prev) => (prev ? { ...prev, cover_image: asset.public_url } : prev));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -170,6 +180,17 @@ export function StudioCollectionsPage() {
 
   if (isLoading) return <PageLoader label="Loading collections…" />;
 
+  if (isError) {
+    return (
+      <div className="border border-[#6E2530] bg-[#EAE5DC]/45 p-6 text-sm text-[#6E2530]">
+        <p>Unable to load collections: {loadError instanceof Error ? loadError.message : 'Unknown error'}</p>
+        <button type="button" onClick={() => void refetch()} className="mt-3 font-mono text-xs underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   const warnings: string[] = [];
   if (editing) {
     if (!editing.cover_image.trim()) warnings.push('Collection is missing a cover image.');
@@ -184,7 +205,7 @@ export function StudioCollectionsPage() {
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="editorial-label text-[#898680]">CONTENT / COLLECTIONS</p>
+            <p className="editorial-label text-[#63605B]">CONTENT / COLLECTIONS</p>
             <h1 className="mt-2 font-editorial text-4xl text-[#171717]">Collection Capsules</h1>
           </div>
           <EditorialButton
@@ -245,8 +266,9 @@ export function StudioCollectionsPage() {
               <div className="space-y-4 md:col-span-8">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block">Title *</label>
+                    <label htmlFor="collection-title" className="editorial-label block">Title *</label>
                     <input
+                      id="collection-title"
                       type="text"
                       required
                       value={editing.title}
@@ -261,8 +283,9 @@ export function StudioCollectionsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block">Slug *</label>
+                    <label htmlFor="collection-slug" className="editorial-label block">Slug *</label>
                     <input
+                      id="collection-slug"
                       type="text"
                       required
                       value={editing.slug}
@@ -273,8 +296,9 @@ export function StudioCollectionsPage() {
                 </div>
 
                 <div>
-                  <label className="editorial-label block">Editorial Description</label>
+                  <label htmlFor="collection-description" className="editorial-label block">Editorial Description</label>
                   <textarea
+                    id="collection-description"
                     rows={3}
                     value={editing.description}
                     onChange={(e) => setEditing({ ...editing, description: e.target.value })}
@@ -284,8 +308,9 @@ export function StudioCollectionsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="editorial-label block">Chapter Number</label>
+                    <label htmlFor="collection-chapter" className="editorial-label block">Chapter Number</label>
                     <input
+                      id="collection-chapter"
                       type="number"
                       min={1}
                       value={editing.chapter_number}
@@ -294,8 +319,9 @@ export function StudioCollectionsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block">Season / Theme</label>
+                    <label htmlFor="collection-season" className="editorial-label block">Season / Theme</label>
                     <input
+                      id="collection-season"
                       type="text"
                       value={editing.season}
                       onChange={(e) => setEditing({ ...editing, season: e.target.value })}
@@ -303,8 +329,9 @@ export function StudioCollectionsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block">Display Order</label>
+                    <label htmlFor="collection-order" className="editorial-label block">Display Order</label>
                     <input
+                      id="collection-order"
                       type="number"
                       value={editing.display_order}
                       onChange={(e) => setEditing({ ...editing, display_order: Number(e.target.value) || 0 })}
@@ -314,8 +341,9 @@ export function StudioCollectionsPage() {
                 </div>
 
                 <div>
-                  <label className="editorial-label block">Colour Direction (comma-separated)</label>
+                  <label htmlFor="collection-palette" className="editorial-label block">Colour Direction (comma-separated)</label>
                   <input
+                    id="collection-palette"
                     type="text"
                     value={editing.colour_palette_text}
                     onChange={(e) => setEditing({ ...editing, colour_palette_text: e.target.value })}
@@ -360,6 +388,7 @@ export function StudioCollectionsPage() {
                 </label>
                 <input
                   type="text"
+                  aria-label="Collection cover image URL"
                   value={editing.cover_image}
                   onChange={(e) => setEditing({ ...editing, cover_image: e.target.value })}
                   placeholder="/images/..."
@@ -376,7 +405,7 @@ export function StudioCollectionsPage() {
                 </p>
                 <div className="max-h-72 space-y-2 overflow-y-auto border border-[#D8D1C5] bg-[#F5F2EC] p-3">
                   {editing.outfit_ids.length === 0 ? (
-                    <p className="text-xs text-[#898680]">Select outfits from the list to include them here.</p>
+                    <p className="text-xs text-[#63605B]">Select outfits from the list to include them here.</p>
                   ) : (
                     editing.outfit_ids.map((oid, idx) => {
                       const o = allOutfits.find((x) => x.id === oid);
@@ -410,7 +439,7 @@ export function StudioCollectionsPage() {
               </div>
 
               <div>
-                <p className="editorial-label mb-3 text-[#898680]">Available Archive Outfits</p>
+                <p className="editorial-label mb-3 text-[#63605B]">Available Archive Outfits</p>
                 <div className="max-h-72 space-y-2 overflow-y-auto border border-[#D8D1C5] bg-[#F5F2EC] p-3">
                   {allOutfits.map((o) => {
                     const checked = editing.outfit_ids.includes(o.id);
@@ -425,7 +454,7 @@ export function StudioCollectionsPage() {
                           />
                           <span className="truncate">{o.title}</span>
                         </span>
-                        <span className="font-mono text-[10px] text-[#898680]">
+                        <span className="font-mono text-[10px] text-[#63605B]">
                           {o.is_published ? 'PUB' : 'DRAFT'}
                         </span>
                       </label>
@@ -452,14 +481,14 @@ export function StudioCollectionsPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] text-[#898680]">
+                    <span className="font-mono text-[10px] text-[#63605B]">
                       CH {String(col.chapter_number || col.display_order || 1).padStart(2, '0')}
                     </span>
                     <h3 className="font-editorial text-xl text-[#171717]">{col.title}</h3>
                     <span
                       className={clsx(
                         'px-2 py-0.5 font-mono text-[10px] uppercase',
-                        col.is_published ? 'bg-[#171717] text-[#F5F2EC]' : 'border border-[#D8D1C5] text-[#898680]'
+                        col.is_published ? 'bg-[#171717] text-[#F5F2EC]' : 'border border-[#D8D1C5] text-[#63605B]'
                       )}
                     >
                       {col.is_published ? 'Published' : 'Draft'}
@@ -475,7 +504,7 @@ export function StudioCollectionsPage() {
                       </span>
                     )}
                   </div>
-                  <p className="font-mono text-[11px] text-[#898680]">
+                  <p className="font-mono text-[11px] text-[#63605B]">
                     /collections/{col.slug} · {col.outfit_count} outfits · {col.season || 'All-Season'}
                   </p>
                 </div>
@@ -484,15 +513,17 @@ export function StudioCollectionsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    void saveAdminCollection(
-                      { ...col, is_featured: !col.is_featured, outfit_ids: col.outfits.map((o) => o.id) },
-                      col.id
-                    ).then(refresh)
-                  }
+                  onClick={() => {
+                    setError('');
+                    void patchAdminCollectionFlags(col, { is_featured: !col.is_featured })
+                      .then(refresh)
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : 'Unable to update featured status')
+                      );
+                  }}
                   className={clsx(
                     'border p-2',
-                    col.is_featured ? 'border-[#6E2530] bg-[#6E2530] text-[#F5F2EC]' : 'border-[#D8D1C5] text-[#898680]'
+                    col.is_featured ? 'border-[#6E2530] bg-[#6E2530] text-[#F5F2EC]' : 'border-[#D8D1C5] text-[#63605B]'
                   )}
                   aria-label={`Toggle featured for ${col.title}`}
                 >
@@ -500,12 +531,18 @@ export function StudioCollectionsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    void saveAdminCollection(
-                      { ...col, is_published: !col.is_published, outfit_ids: col.outfits.map((o) => o.id) },
-                      col.id
-                    ).then(refresh)
-                  }
+                  onClick={() => {
+                    setError('');
+                    if (!col.is_published && !col.cover_image.trim()) {
+                      setError(`Add a cover photograph before publishing "${col.title}".`);
+                      return;
+                    }
+                    void patchAdminCollectionFlags(col, { is_published: !col.is_published })
+                      .then(refresh)
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : 'Unable to update collection status')
+                      );
+                  }}
                   className="border border-[#D8D1C5] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
                 >
                   {col.is_published ? 'Unpublish' : 'Publish'}
@@ -552,6 +589,9 @@ export function StudioCollectionsPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Collection Preview"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewOpen(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/70 p-4"
         >
           <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto border border-[#171717] bg-[#F5F2EC] p-6 sm:p-8">
@@ -566,7 +606,7 @@ export function StudioCollectionsPage() {
                 <EditorialImage src={editing.cover_image} alt={editing.title} aspect="4/5" />
               </div>
               <div className="space-y-4 sm:col-span-6">
-                <p className="editorial-label text-[#898680]">
+                <p className="editorial-label text-[#63605B]">
                   CHAPTER {String(editing.chapter_number || 1).padStart(2, '0')} · {editing.season} ·{' '}
                   {editing.outfit_ids.length} OUTFITS
                 </p>

@@ -85,7 +85,7 @@ export function OutfitCard({
 
       {/* Editorial Caption */}
       <div className="mt-3.5 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.15em] text-[#898680]">
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.15em] text-[#63605B]">
           <span>
             {outfit.aesthetic ? (
               <Link to={`/aesthetics/${outfit.aesthetic.slug}`} className="hover:text-[#6E2530]">
@@ -117,7 +117,7 @@ export function OutfitCard({
           </span>
           <Link
             to={`/outfit/${outfit.slug}`}
-            className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#898680] hover:text-[#171717]"
+            className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#63605B] hover:text-[#171717]"
           >
             View Fit →
           </Link>
@@ -129,7 +129,7 @@ export function OutfitCard({
               <Link
                 key={tag}
                 to={`/discover?tag=${encodeURIComponent(tag)}`}
-                className="border border-[#D8D1C5] px-2 py-0.5 font-mono text-[10px] text-[#898680] hover:border-[#171717] hover:text-[#171717]"
+                className="border border-[#D8D1C5] px-2 py-0.5 font-mono text-[10px] text-[#63605B] hover:border-[#171717] hover:text-[#171717]"
               >
                 #{tag}
               </Link>

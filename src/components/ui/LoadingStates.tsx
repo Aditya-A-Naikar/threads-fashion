@@ -26,7 +26,7 @@ export function PageLoader({ label = 'Loading archive…' }: { label?: string })
   return (
     <div className="flex min-h-[45vh] items-center justify-center px-6">
       <div className="text-center">
-        <p className="editorial-label text-[#898680]">{label}</p>
+        <p className="editorial-label text-[#63605B]">{label}</p>
         <div className="mx-auto mt-4 h-[1px] w-32 overflow-hidden bg-[#D8D1C5]">
           <div className="h-full w-1/2 animate-pulse bg-[#171717]" />
         </div>

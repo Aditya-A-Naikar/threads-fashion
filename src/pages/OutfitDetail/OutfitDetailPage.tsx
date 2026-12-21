@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -13,7 +13,7 @@ import { clsx } from 'clsx';
 import { fetchOutfitBySlug, recordContentEvent } from '@/services/api';
 import { useSavedOutfits } from '@/hooks/useSavedOutfits';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
-import { buildPinterestShareUrl, resolveAbsoluteUrl } from '@/utils/pinterest';
+import { buildPinterestShareUrl, resolveAbsoluteUrl, safeExternalUrl } from '@/utils/pinterest';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialImage } from '@/components/ui/EditorialImage';
 import { EditorialButton } from '@/components/ui/EditorialButton';
@@ -23,11 +23,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 export function OutfitDetailPage() {
   const { slug = '' } = useParams();
+  const navigate = useNavigate();
   const { settings } = useSiteSettings();
   const { isSaved, toggleSave } = useSavedOutfits();
 
   const [activeImage, setActiveImage] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['outfit', slug],
@@ -38,13 +40,24 @@ export function OutfitDetailPage() {
   const outfit = data?.outfit;
   const related = data?.related || [];
 
-  // Record outfit view cleanly once per loaded slug
   useEffect(() => {
-    if (outfit?.id) {
+    if (outfit?.cover_image) {
       setActiveImage(outfit.cover_image);
-      void recordContentEvent(outfit.id, 'outfit_view');
     }
   }, [outfit?.id, outfit?.cover_image]);
+
+  // Record outfit view cleanly once per outfit ID
+  useEffect(() => {
+    if (outfit?.id) {
+      void recordContentEvent(outfit.id, 'outfit_view');
+    }
+  }, [outfit?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (isLoading) return <PageLoader label="Loading outfit study…" />;
 
@@ -56,9 +69,7 @@ export function OutfitDetailPage() {
           title="Outfit not found or unpublished."
           description="This outfit entry may have been archived or moved."
           actionLabel="Back to Discover"
-          onAction={() => {
-            window.location.href = '/discover';
-          }}
+          onAction={() => navigate('/discover')}
         />
       </div>
     );
@@ -82,7 +93,8 @@ export function OutfitDetailPage() {
     try {
       await navigator.clipboard.writeText(resolveAbsoluteUrl(`/outfit/${outfit.slug}`));
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2200);
     } catch {
       // Fallback ignored if clipboard blocked
     }
@@ -187,7 +199,7 @@ export function OutfitDetailPage() {
           {/* Right: Editorial Breakdown & Sharing */}
           <div className="space-y-8 lg:col-span-6">
             <div className="space-y-4 border-b border-[#D8D1C5] pb-8">
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#898680]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono uppercase tracking-[0.14em] text-[#63605B]">
                 {outfit.aesthetic && <span>{outfit.aesthetic.name}</span>}
                 <span>·</span>
                 <span>{outfit.season}</span>
@@ -257,24 +269,24 @@ export function OutfitDetailPage() {
             {/* Metadata Grid */}
             <dl className="grid grid-cols-2 gap-4 border-b border-[#D8D1C5] pb-8 text-xs sm:grid-cols-4">
               <div>
-                <dt className="editorial-label text-[#898680]">Style</dt>
+                <dt className="editorial-label text-[#63605B]">Style</dt>
                 <dd className="mt-1 font-medium text-[#171717]">{outfit.clothing_style || 'Editorial'}</dd>
               </div>
               <div>
-                <dt className="editorial-label text-[#898680]">Silhouette</dt>
+                <dt className="editorial-label text-[#63605B]">Silhouette</dt>
                 <dd className="mt-1 font-medium text-[#171717]">{outfit.silhouette || outfit.clothing_style || 'Relaxed'}</dd>
               </div>
               <div>
-                <dt className="editorial-label text-[#898680]">Occasion</dt>
+                <dt className="editorial-label text-[#63605B]">Occasion</dt>
                 <dd className="mt-1 font-medium text-[#171717]">{outfit.occasion}</dd>
               </div>
               <div>
-                <dt className="editorial-label text-[#898680]">Presentation</dt>
+                <dt className="editorial-label text-[#63605B]">Presentation</dt>
                 <dd className="mt-1 font-medium text-[#171717]">{outfit.gender_presentation}</dd>
               </div>
               {outfit.colour_palette.length > 0 && (
                 <div className="col-span-2 sm:col-span-3">
-                  <dt className="editorial-label text-[#898680]">Colour Palette</dt>
+                  <dt className="editorial-label text-[#63605B]">Colour Palette</dt>
                   <dd className="mt-2 flex flex-wrap gap-2">
                     {outfit.colour_palette.map((colour) => (
                       <Link
@@ -290,7 +302,7 @@ export function OutfitDetailPage() {
               )}
               {outfit.tags.length > 0 && (
                 <div className="col-span-2 sm:col-span-3">
-                  <dt className="editorial-label text-[#898680]">Tags</dt>
+                  <dt className="editorial-label text-[#63605B]">Tags</dt>
                   <dd className="mt-2 flex flex-wrap gap-1.5">
                     {outfit.tags.map((tag) => (
                       <Link
@@ -311,7 +323,7 @@ export function OutfitDetailPage() {
               <div className="space-y-4">
                 <div className="flex items-baseline justify-between">
                   <h2 className="font-editorial text-2xl text-[#171717]">Outfit Breakdown</h2>
-                  <span className="editorial-label text-[#898680]">
+                  <span className="editorial-label text-[#63605B]">
                     {outfit.items!.length} Styling Pieces
                   </span>
                 </div>
@@ -341,9 +353,9 @@ export function OutfitDetailPage() {
                         </div>
                       </div>
 
-                      {item.external_url && (
+                      {safeExternalUrl(item.external_url) && (
                         <a
-                          href={item.external_url}
+                          href={safeExternalUrl(item.external_url)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => void recordContentEvent(outfit.id, 'external_link_click')}
@@ -361,7 +373,7 @@ export function OutfitDetailPage() {
             {/* Featured in Collections */}
             {(outfit.collections || []).length > 0 && (
               <div className="border border-[#D8D1C5] bg-[#EAE5DC]/45 p-5">
-                <p className="editorial-label text-[#898680]">Featured in Collections</p>
+                <p className="editorial-label text-[#63605B]">Featured in Collections</p>
                 <div className="mt-2.5 flex flex-wrap gap-3">
                   {outfit.collections!.map((col) => (
                     <Link
@@ -383,7 +395,7 @@ export function OutfitDetailPage() {
           <section className="mt-20 border-t border-[#D8D1C5] pt-14">
             <div className="mb-10 flex items-end justify-between">
               <div>
-                <p className="editorial-label text-[#898680]">RELATED ARCHIVE</p>
+                <p className="editorial-label text-[#63605B]">RELATED ARCHIVE</p>
                 <h2 className="mt-2 font-editorial text-3xl text-[#171717] sm:text-4xl">
                   Similar silhouettes &amp; palettes
                 </h2>

@@ -37,6 +37,7 @@ THREADZZ is an independent digital Gen Z fashion publication, outfit archive, an
    - `supabase/migrations/202612160004_threads_collections_expansion.sql`
    - `supabase/migrations/202612200001_security_and_fk_indexes.sql`
    - `supabase/migrations/202612200002_threadzz_rebrand.sql`
+   - `supabase/migrations/202612210001_grant_hardening_and_event_dedupe.sql` *(review-ready least-privilege grant hardening + 60s `save_action` dedupe)*
 3. Load initial editorial seed entries:
    - `supabase/seed.sql`
 4. Create your first administrator safely:
@@ -50,10 +51,16 @@ THREADZZ is an independent digital Gen Z fashion publication, outfit archive, an
 5. Optionally deploy the Edge Functions in `supabase/functions/` (`newsletter-subscribe`, `contact-submit`, `track-event`).
 6. Open `/studio/settings` after logging in to configure your real Pinterest profile URL, Instagram URL, brand identity, and hero copy.
 
+## Operations & Security Runbook
+
+See [`docs/OPERATIONS.md`](./docs/OPERATIONS.md) for the complete architecture data-flow diagram, Row Level Security matrix, Auth URL configuration, incident triage, credential rotation, and rollback procedures.
+
 ## Verification Commands
 
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
 - API & unit tests: `npm test`
 - Production build: `npm run build`
+- Verify generated SEO artifacts: `npm run verify:seo`
 - Regenerate `sitemap.xml` & `robots.txt`: `npm run generate:seo`
+- CI quality gates: `.github/workflows/ci.yml`

@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { fetchCollectionBySlug, fetchPublishedCollections } from '@/services/api';
@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 export function CollectionDetailPage() {
   const { slug = '' } = useParams();
+  const navigate = useNavigate();
   const { settings } = useSiteSettings();
 
   const { data: collection, isLoading, isError } = useQuery({
@@ -22,7 +23,7 @@ export function CollectionDetailPage() {
   });
 
   const { data: allCollections = [] } = useQuery({
-    queryKey: ['collections', 'related'],
+    queryKey: ['collections', 'published'],
     queryFn: () => fetchPublishedCollections(false),
   });
 
@@ -36,9 +37,7 @@ export function CollectionDetailPage() {
           title="Collection not found."
           description="This editorial collection is unpublished or unavailable."
           actionLabel="All Collections"
-          onAction={() => {
-            window.location.href = '/collections';
-          }}
+          onAction={() => navigate('/collections')}
         />
       </div>
     );
@@ -123,7 +122,7 @@ export function CollectionDetailPage() {
         <section className="py-14">
           <div className="mb-10 flex items-baseline justify-between">
             <h2 className="font-editorial text-3xl text-[#171717]">Curated Looks</h2>
-            <span className="editorial-label text-[#898680]">
+            <span className="editorial-label text-[#63605B]">
               {collection.outfits.length} Outfits
             </span>
           </div>
@@ -132,7 +131,7 @@ export function CollectionDetailPage() {
             <EmptyState
               label="CURATING"
               title="No outfits linked to this collection yet."
-              description="Assign outfits in Studio → Collections to populate this edit."
+              description="New editorial looks for this chapter are being curated. Explore the wider archive meanwhile."
             />
           ) : (
             <div className="grid grid-cols-1 gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,7 +151,7 @@ export function CollectionDetailPage() {
 
         {relatedCollections.length > 0 && (
           <section className="border-t border-[#D8D1C5] pt-14">
-            <p className="editorial-label text-[#898680]">MORE CHAPTERS</p>
+            <p className="editorial-label text-[#63605B]">MORE CHAPTERS</p>
             <h2 className="mt-2 font-editorial text-3xl text-[#171717]">Related Collections</h2>
             <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
               {relatedCollections.map((rel) => (
@@ -163,7 +162,7 @@ export function CollectionDetailPage() {
                     aspect="4/5"
                     imgClassName="group-hover:scale-[1.03]"
                   />
-                  <p className="mt-3 editorial-label text-[#898680]">
+                  <p className="mt-3 editorial-label text-[#63605B]">
                     CHAPTER {String(rel.chapter_number || rel.display_order || 1).padStart(2, '0')} · {rel.outfit_count} FITS
                   </p>
                   <p className="mt-1 font-editorial text-2xl text-[#171717] group-hover:text-[#6E2530]">

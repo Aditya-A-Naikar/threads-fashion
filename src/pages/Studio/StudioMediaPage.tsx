@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, RefreshCw, Trash2, Upload } from 'lucide-react';
 import {
@@ -29,8 +29,15 @@ export function StudioMediaPage() {
   const [replacingId, setReplacingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
-  const { data: assets = [], isLoading } = useQuery({
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const { data: assets = [], isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['admin', 'media'],
     queryFn: fetchAdminMedia,
   });
@@ -61,6 +68,14 @@ export function StudioMediaPage() {
   const handleReplace = async (asset: MediaAsset, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (
+      !window.confirm(
+        'Replacing uploads a new URL and deletes the old file. Any outfits/collections referencing the old URL must be updated. Continue?'
+      )
+    ) {
+      e.target.value = '';
+      return;
+    }
     setError('');
     setReplacingId(asset.id);
     try {
@@ -85,7 +100,8 @@ export function StudioMediaPage() {
     try {
       await navigator.clipboard.writeText(asset.public_url);
       setCopiedId(asset.id);
-      setTimeout(() => setCopiedId(null), 1800);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1800);
     } catch {
       // Ignore clipboard denial
     }
@@ -103,13 +119,24 @@ export function StudioMediaPage() {
 
   if (isLoading) return <PageLoader label="Loading media storage…" />;
 
+  if (isError) {
+    return (
+      <div className="border border-[#6E2530] bg-[#EAE5DC]/45 p-6 text-sm text-[#6E2530]">
+        <p>Unable to load media library: {loadError instanceof Error ? loadError.message : 'Unknown error'}</p>
+        <button type="button" onClick={() => void refetch()} className="mt-3 font-mono text-xs underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   return (
     <>
       <SeoHead title="Media Library — THREADZZ Studio" description="Manage uploaded editorial images" noIndex />
 
       <div className="space-y-8">
         <div className="border-b border-[#D8D1C5] pb-6">
-          <p className="editorial-label text-[#898680]">STORAGE / MEDIA LIBRARY</p>
+          <p className="editorial-label text-[#63605B]">STORAGE / MEDIA LIBRARY</p>
           <h1 className="mt-2 font-editorial text-4xl text-[#171717]">Uploaded Fashion Assets</h1>
           <p className="mt-2 text-xs text-[#30302E]">
             Supports JPEG, PNG, and WebP up to 10 MB per file. Every upload is verified for type and signature.
@@ -119,8 +146,9 @@ export function StudioMediaPage() {
         {/* Upload Bar */}
         <div className="grid grid-cols-1 gap-4 border border-[#D8D1C5] bg-[#EAE5DC]/40 p-5 sm:grid-cols-12">
           <div className="sm:col-span-3">
-            <label className="editorial-label block">Target Bucket</label>
+            <label htmlFor="media-target-bucket" className="editorial-label block">Target Bucket</label>
             <select
+              id="media-target-bucket"
               value={bucket}
               onChange={(e) => setBucket(e.target.value as MediaAsset['bucket_name'])}
               className="mt-1 w-full border border-[#D8D1C5] bg-[#F5F2EC] px-3 py-2 text-xs"
@@ -131,8 +159,9 @@ export function StudioMediaPage() {
             </select>
           </div>
           <div className="sm:col-span-5">
-            <label className="editorial-label block">Default Alt Text</label>
+            <label htmlFor="media-default-alt" className="editorial-label block">Default Alt Text</label>
             <input
+              id="media-default-alt"
               type="text"
               value={altText}
               onChange={(e) => setAltText(e.target.value)}
@@ -171,7 +200,7 @@ export function StudioMediaPage() {
               return (
                 <div key={asset.id} className="space-y-3 border border-[#D8D1C5] bg-[#F5F2EC] p-3">
                   <EditorialImage src={asset.public_url} alt={asset.alt_text || 'Uploaded asset'} aspect="3/4" />
-                  <div className="space-y-0.5 font-mono text-[10px] text-[#898680]">
+                  <div className="space-y-0.5 font-mono text-[10px] text-[#63605B]">
                     <p className="truncate text-[#171717]">{fileName}</p>
                     <div className="flex items-center justify-between">
                       <span>{asset.bucket_name} · {asset.associated_entity_type}</span>
@@ -184,9 +213,12 @@ export function StudioMediaPage() {
                     defaultValue={asset.alt_text}
                     onBlur={(e) => {
                       if (e.target.value !== asset.alt_text) {
-                        void updateAdminMediaAlt(asset.id, e.target.value).then(() =>
-                          qc.invalidateQueries({ queryKey: ['admin', 'media'] })
-                        );
+                        setError('');
+                        void updateAdminMediaAlt(asset.id, e.target.value)
+                          .then(() => qc.invalidateQueries({ queryKey: ['admin', 'media'] }))
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : 'Unable to save alt text')
+                          );
                       }
                     }}
                     aria-label="Edit image alt text"

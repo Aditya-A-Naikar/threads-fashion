@@ -1,5 +1,21 @@
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { getAnonymousSessionId } from '@/utils/session';
+import { isSafeImageUrl, safeExternalUrl } from '@/utils/pinterest';
+
+function sanitizePostgrestSearch(input: string): string {
+  // Strip PostgREST reserved filter syntax characters so search terms cannot break or alter .or() clauses
+  return input
+    .replace(/[,()*%\\"']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 import type {
   Aesthetic,
   AuthUser,
@@ -23,6 +39,12 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('text/html')) {
+    throw new Error(
+      'Backend API returned HTML instead of JSON. Confirm VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY build variables are configured.'
+    );
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data?.error || `Request failed (${res.status})`);
@@ -37,13 +59,14 @@ export const backendMode = isSupabaseConfigured ? 'supabase' : 'local-sqlite';
 // -----------------------------------------------------------------------------
 export async function getCurrentUser(): Promise<AuthUser | null> {
   if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) return null;
-    const { data: profile } = await supabase
+    const { data, error: userErr } = await supabase.auth.getUser();
+    if (userErr || !data.user) return null;
+    const { data: profile, error: profErr } = await supabase
       .from('profiles')
       .select('display_name, role')
       .eq('id', data.user.id)
       .maybeSingle();
+    if (profErr) throw new Error(profErr.message);
     return {
       id: data.user.id,
       email: data.user.email || '',
@@ -142,20 +165,22 @@ export async function fetchAestheticBySlug(slug: string): Promise<{
     if (error) throw new Error(error.message);
     if (!aes) throw new Error('Aesthetic not found');
 
-    const { data: outfits } = await supabase
+    const { data: outfits, error: outfitsErr } = await supabase
       .from('outfits')
       .select('*, aesthetic:aesthetics(id, name, slug)')
       .eq('aesthetic_id', aes.id)
       .eq('is_published', true)
       .order('published_at', { ascending: false });
+    if (outfitsErr) throw new Error(outfitsErr.message);
 
-    const { data: related } = await supabase
+    const { data: related, error: relatedErr } = await supabase
       .from('aesthetics')
       .select('*')
       .eq('is_published', true)
       .neq('id', aes.id)
       .order('display_order', { ascending: true })
       .limit(4);
+    if (relatedErr) throw new Error(relatedErr.message);
 
     return {
       aesthetic: { ...aes, outfit_count: outfits?.length || 0 },
@@ -223,15 +248,17 @@ export async function fetchCollectionBySlug(slug: string): Promise<Collection> {
 
 export async function fetchPublishedOutfits(params: OutfitQueryParams = {}): Promise<OutfitsResponse> {
   if (isSupabaseConfigured && supabase) {
-    const { data: pubAll } = await supabase
+    const { data: pubAll, error: pubAllErr } = await supabase
       .from('outfits')
       .select('id, aesthetic_id, clothing_style, silhouette, colour_palette, season, occasion, gender_presentation')
       .eq('is_published', true);
-    const { data: pubAesthetics } = await supabase
+    if (pubAllErr) throw new Error(pubAllErr.message);
+    const { data: pubAesthetics, error: pubAesErr } = await supabase
       .from('aesthetics')
       .select('id, name, slug')
       .eq('is_published', true)
       .order('display_order', { ascending: true });
+    if (pubAesErr) throw new Error(pubAesErr.message);
 
     const usedAesIds = new Set((pubAll || []).map((r) => r.aesthetic_id).filter(Boolean));
     const facets = {
@@ -260,12 +287,13 @@ export async function fetchPublishedOutfits(params: OutfitQueryParams = {}): Pro
     if (params.style) query = query.eq('clothing_style', params.style);
     if (params.silhouette) query = query.eq('silhouette', params.silhouette);
     if (params.collection) {
-      const { data: col } = await supabase
+      const { data: col, error: colErr } = await supabase
         .from('collections')
         .select('id, collection_outfits(outfit_id)')
         .eq('slug', params.collection)
         .eq('is_published', true)
         .maybeSingle();
+      if (colErr) throw new Error(colErr.message);
       const colOutfitIds = (col?.collection_outfits || []).map((x: { outfit_id: string }) => x.outfit_id);
       if (!colOutfitIds.length) return { outfits: [], total: 0, page: 1, totalPages: 1, facets };
       query = query.in('id', colOutfitIds);
@@ -273,7 +301,10 @@ export async function fetchPublishedOutfits(params: OutfitQueryParams = {}): Pro
     if (params.colour) query = query.contains('colour_palette', [params.colour]);
     if (params.tag) query = query.contains('tags', [params.tag]);
     if (params.q) {
-      query = query.or(`title.ilike.%${params.q}%,description.ilike.%${params.q}%`);
+      const cleanedQ = sanitizePostgrestSearch(params.q);
+      if (cleanedQ) {
+        query = query.or(`title.ilike.%${cleanedQ}%,description.ilike.%${cleanedQ}%`);
+      }
     }
 
     if (params.sort === 'most_saved') {
@@ -284,19 +315,47 @@ export async function fetchPublishedOutfits(params: OutfitQueryParams = {}): Pro
       query = query.order('published_at', { ascending: false });
     }
 
-    const page = params.page || 1;
-    const limit = params.limit || 12;
-    const from = (page - 1) * limit;
+    const requestedPage = Math.max(1, Math.floor(Number(params.page) || 1));
+    const limit = Math.min(48, Math.max(1, Math.floor(Number(params.limit) || 12)));
+    const from = (requestedPage - 1) * limit;
     const to = from + limit - 1;
     const { data, count, error } = await query.range(from, to);
-    if (error) throw new Error(error.message);
+    if (error) {
+      // PostgREST returns PGRST103 (416) when page offset exceeds total rows — clamp to last page for parity with SQLite API
+      if (error.code === 'PGRST103') {
+        const totalOut = count || 0;
+        const clampedPage = Math.max(1, Math.ceil(totalOut / limit));
+        if (totalOut > 0 && requestedPage > clampedPage) {
+          const retryFrom = (clampedPage - 1) * limit;
+          const retryTo = retryFrom + limit - 1;
+          const { data: retryData, error: retryErr } = await query.range(retryFrom, retryTo);
+          if (retryErr) throw new Error(retryErr.message);
+          return {
+            outfits: (retryData || []) as Outfit[],
+            total: totalOut,
+            page: clampedPage,
+            totalPages: clampedPage,
+            facets,
+          };
+        }
+        return {
+          outfits: [],
+          total: totalOut,
+          page: clampedPage,
+          totalPages: clampedPage,
+          facets,
+        };
+      }
+      throw new Error(error.message);
+    }
 
     const total = count || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
     return {
       outfits: (data || []) as Outfit[],
       total,
-      page,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
+      page: Math.min(requestedPage, totalPages),
+      totalPages,
       facets,
     };
   }
@@ -336,13 +395,28 @@ export async function fetchOutfitBySlug(slug: string): Promise<{ outfit: Outfit;
     if (error) throw new Error(error.message);
     if (!outfit) throw new Error('Outfit not found');
 
-    const { data: related } = await supabase
-      .from('outfits')
-      .select('*, aesthetic:aesthetics(id, name, slug)')
-      .eq('is_published', true)
-      .neq('id', outfit.id)
-      .eq('aesthetic_id', outfit.aesthetic_id)
-      .limit(4);
+    let related: unknown[] = [];
+    if (outfit.aesthetic_id) {
+      const { data: relData, error: relErr } = await supabase
+        .from('outfits')
+        .select('*, aesthetic:aesthetics(id, name, slug)')
+        .eq('is_published', true)
+        .neq('id', outfit.id)
+        .eq('aesthetic_id', outfit.aesthetic_id)
+        .limit(4);
+      if (relErr) throw new Error(relErr.message);
+      related = relData || [];
+    } else if (outfit.season) {
+      const { data: relData, error: relErr } = await supabase
+        .from('outfits')
+        .select('*, aesthetic:aesthetics(id, name, slug)')
+        .eq('is_published', true)
+        .neq('id', outfit.id)
+        .eq('season', outfit.season)
+        .limit(4);
+      if (relErr) throw new Error(relErr.message);
+      related = relData || [];
+    }
 
     return {
       outfit: {
@@ -410,11 +484,15 @@ export async function recordContentEvent(
 ): Promise<void> {
   const sessionId = getAnonymousSessionId();
   if (isSupabaseConfigured && supabase) {
-    await supabase.rpc('record_content_event', {
-      p_outfit_id: outfitId,
-      p_event_type: eventType,
-      p_anonymous_session_id: sessionId,
-    });
+    try {
+      await supabase.rpc('record_content_event', {
+        p_outfit_id: outfitId,
+        p_event_type: eventType,
+        p_anonymous_session_id: sessionId,
+      });
+    } catch {
+      // Telemetry failure must never interrupt reading or saving flows
+    }
     return;
   }
   await fetch('/api/events', {
@@ -430,7 +508,8 @@ export async function recordContentEvent(
 
 export async function fetchUserSavedIds(): Promise<string[]> {
   if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.from('saved_outfits').select('outfit_id');
+    const { data, error } = await supabase.from('saved_outfits').select('outfit_id');
+    if (error) throw new Error(error.message);
     return (data || []).map((r) => r.outfit_id);
   }
   const res = await fetchJson<{ outfits: Outfit[] }>('/api/saved');
@@ -439,7 +518,8 @@ export async function fetchUserSavedIds(): Promise<string[]> {
 
 export async function addUserSavedOutfit(outfitId: string, userId: string): Promise<void> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('saved_outfits').upsert({ user_id: userId, outfit_id: outfitId });
+    const { error } = await supabase.from('saved_outfits').upsert({ user_id: userId, outfit_id: outfitId });
+    if (error) throw new Error(error.message);
     return;
   }
   await fetchJson('/api/saved', { method: 'POST', body: JSON.stringify({ outfit_id: outfitId }) });
@@ -447,7 +527,8 @@ export async function addUserSavedOutfit(outfitId: string, userId: string): Prom
 
 export async function removeUserSavedOutfit(outfitId: string, userId: string): Promise<void> {
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('saved_outfits').delete().eq('user_id', userId).eq('outfit_id', outfitId);
+    const { error } = await supabase.from('saved_outfits').delete().eq('user_id', userId).eq('outfit_id', outfitId);
+    if (error) throw new Error(error.message);
     return;
   }
   await fetchJson(`/api/saved/${encodeURIComponent(outfitId)}`, { method: 'DELETE' });
@@ -461,19 +542,7 @@ export async function fetchStudioOverview(): Promise<{
   recent_outfits: Pick<Outfit, 'id' | 'title' | 'slug' | 'is_published' | 'updated_at' | 'published_at' | 'cover_image'>[];
 }> {
   if (isSupabaseConfigured && supabase) {
-    const [
-      { count: pubOutfits },
-      { count: draftOutfits },
-      { count: pubCols },
-      { count: pubAes },
-      { count: subs },
-      { count: msgs },
-      { count: saves },
-      { count: shares },
-      { count: clicks },
-      { count: views },
-      { data: recent },
-    ] = await Promise.all([
+    const results = await Promise.all([
       supabase.from('outfits').select('*', { count: 'exact', head: true }).eq('is_published', true),
       supabase.from('outfits').select('*', { count: 'exact', head: true }).eq('is_published', false),
       supabase.from('collections').select('*', { count: 'exact', head: true }).eq('is_published', true),
@@ -490,6 +559,22 @@ export async function fetchStudioOverview(): Promise<{
         .order('updated_at', { ascending: false })
         .limit(6),
     ]);
+    const firstErr = results.find((r) => r.error)?.error;
+    if (firstErr) throw new Error(firstErr.message);
+
+    const [
+      { count: pubOutfits },
+      { count: draftOutfits },
+      { count: pubCols },
+      { count: pubAes },
+      { count: subs },
+      { count: msgs },
+      { count: saves },
+      { count: shares },
+      { count: clicks },
+      { count: views },
+      { data: recent },
+    ] = results;
 
     return {
       metrics: {
@@ -530,6 +615,40 @@ export async function saveAdminOutfit(
   payload: Partial<Outfit> & { title: string; slug: string },
   existingId?: string
 ): Promise<Outfit> {
+  // Validate BEFORE issuing any database writes or child-table deletions
+  if (!payload.title.trim() || payload.title.trim().length < 2 || payload.title.trim().length > 140) {
+    throw new Error('Title must be between 2 and 140 characters.');
+  }
+  if (!isSafeImageUrl(payload.cover_image)) {
+    throw new Error('Cover image must be a relative / path or valid https:// URL.');
+  }
+  if (Array.isArray(payload.media)) {
+    for (const m of payload.media) {
+      if (!String(m.image_url || '').trim()) {
+        throw new Error('Every gallery image must include a valid image URL.');
+      }
+      if (!isSafeImageUrl(m.image_url)) {
+        throw new Error('Every gallery image must be a relative / path or valid https:// URL.');
+      }
+    }
+  }
+  if (Array.isArray(payload.items)) {
+    for (const it of payload.items) {
+      if (!String(it.item_name || '').trim()) {
+        throw new Error('Every styling breakdown piece must have an item name.');
+      }
+      if (it.item_name.trim().length > 120) {
+        throw new Error('Styling piece names must be 120 characters or fewer.');
+      }
+      if (!isSafeImageUrl(it.image_url)) {
+        throw new Error('Styling piece image URL must be a relative / path or valid https:// URL.');
+      }
+      if (it.external_url?.trim() && !safeExternalUrl(it.external_url)) {
+        throw new Error(`Invalid external URL for "${it.item_name}": must begin with https:// or http://.`);
+      }
+    }
+  }
+
   if (isSupabaseConfigured && supabase) {
     const record = {
       title: payload.title,
@@ -562,43 +681,81 @@ export async function saveAdminOutfit(
     }
 
     if (outfitId) {
-      await supabase.from('outfit_media').delete().eq('outfit_id', outfitId);
-      if (payload.media?.length) {
-        await supabase.from('outfit_media').insert(
-          payload.media.map((m, idx) => ({
-            outfit_id: outfitId,
-            image_url: m.image_url,
-            alt_text: m.alt_text || '',
-            display_order: idx + 1,
-          }))
-        );
-      }
-
-      await supabase.from('outfit_items').delete().eq('outfit_id', outfitId);
-      if (payload.items?.length) {
-        await supabase.from('outfit_items').insert(
-          payload.items.map((it, idx) => ({
-            outfit_id: outfitId,
-            item_category: it.item_category,
-            item_name: it.item_name,
-            description: it.description || '',
-            image_url: it.image_url || '',
-            external_url: it.external_url || '',
-            display_order: idx + 1,
-          }))
-        );
-      }
-
-      if (Array.isArray(payload.collection_ids)) {
-        await supabase.from('collection_outfits').delete().eq('outfit_id', outfitId);
-        if (payload.collection_ids.length > 0) {
-          await supabase.from('collection_outfits').insert(
-            payload.collection_ids.map((cid, idx) => ({
-              collection_id: cid,
+      if (Array.isArray(payload.media)) {
+        const { error: delMediaErr } = await supabase.from('outfit_media').delete().eq('outfit_id', outfitId);
+        if (delMediaErr) throw new Error(delMediaErr.message);
+        if (payload.media.length) {
+          const { error: insMediaErr } = await supabase.from('outfit_media').insert(
+            payload.media.map((m, idx) => ({
               outfit_id: outfitId,
+              image_url: m.image_url.trim(),
+              alt_text: (m.alt_text || '').trim(),
               display_order: idx + 1,
             }))
           );
+          if (insMediaErr) throw new Error(insMediaErr.message);
+        }
+      }
+
+      if (Array.isArray(payload.items)) {
+        const { error: delItemsErr } = await supabase.from('outfit_items').delete().eq('outfit_id', outfitId);
+        if (delItemsErr) throw new Error(delItemsErr.message);
+        if (payload.items.length) {
+          const { error: insItemsErr } = await supabase.from('outfit_items').insert(
+            payload.items.map((it, idx) => ({
+              outfit_id: outfitId,
+              item_category: it.item_category,
+              item_name: it.item_name.trim(),
+              description: (it.description || '').trim(),
+              image_url: (it.image_url || '').trim(),
+              external_url: (it.external_url || '').trim(),
+              display_order: idx + 1,
+            }))
+          );
+          if (insItemsErr) throw new Error(insItemsErr.message);
+        }
+      }
+
+      if (Array.isArray(payload.collection_ids)) {
+        // Diff links so custom display_order inside unchanged collections is preserved
+        const { data: existingLinks, error: linksReadErr } = await supabase
+          .from('collection_outfits')
+          .select('collection_id')
+          .eq('outfit_id', outfitId);
+        if (linksReadErr) throw new Error(linksReadErr.message);
+
+        const existingSet = new Set((existingLinks || []).map((l) => l.collection_id));
+        const desiredSet = new Set(payload.collection_ids.filter(Boolean));
+        const toRemove = [...existingSet].filter((cid) => !desiredSet.has(cid));
+        const toAdd = [...desiredSet].filter((cid) => !existingSet.has(cid));
+
+        if (toRemove.length > 0) {
+          const { error: delColErr } = await supabase
+            .from('collection_outfits')
+            .delete()
+            .eq('outfit_id', outfitId)
+            .in('collection_id', toRemove);
+          if (delColErr) throw new Error(delColErr.message);
+        }
+        if (toAdd.length > 0) {
+          const { data: tailRows, error: tailErr } = await supabase
+            .from('collection_outfits')
+            .select('collection_id, display_order')
+            .in('collection_id', toAdd);
+          if (tailErr) throw new Error(tailErr.message);
+          const maxOrderByCol = new Map<string, number>();
+          for (const row of tailRows || []) {
+            const cur = maxOrderByCol.get(row.collection_id) ?? 0;
+            if ((row.display_order ?? 0) > cur) maxOrderByCol.set(row.collection_id, row.display_order);
+          }
+          const { error: insColErr } = await supabase.from('collection_outfits').insert(
+            toAdd.map((cid) => ({
+              collection_id: cid,
+              outfit_id: outfitId,
+              display_order: (maxOrderByCol.get(cid) ?? 0) + 1,
+            }))
+          );
+          if (insColErr) throw new Error(insColErr.message);
         }
       }
     }
@@ -632,6 +789,55 @@ export async function deleteAdminOutfit(id: string): Promise<void> {
   await fetchJson(`/api/admin/outfits/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+export async function patchAdminOutfitFlags(
+  outfit: Outfit,
+  patch: Partial<Pick<Outfit, 'is_featured' | 'is_published'>>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const updateData: Record<string, unknown> = { ...patch };
+    if (patch.is_published === true && !outfit.published_at) {
+      updateData.published_at = new Date().toISOString();
+    }
+    const { error } = await supabase.from('outfits').update(updateData).eq('id', outfit.id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await fetchJson(`/api/admin/outfits/${encodeURIComponent(outfit.id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...outfit, ...patch }),
+  });
+}
+
+export async function patchAdminAestheticFlags(
+  aesthetic: Aesthetic,
+  patch: Partial<Pick<Aesthetic, 'is_published' | 'display_order'>>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('aesthetics').update(patch).eq('id', aesthetic.id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await fetchJson(`/api/admin/aesthetics/${encodeURIComponent(aesthetic.id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...aesthetic, ...patch }),
+  });
+}
+
+export async function patchAdminCollectionFlags(
+  collection: Collection,
+  patch: Partial<Pick<Collection, 'is_featured' | 'is_published'>>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('collections').update(patch).eq('id', collection.id);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  await fetchJson(`/api/admin/collections/${encodeURIComponent(collection.id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...collection, ...patch }),
+  });
+}
+
 export async function fetchAdminAesthetics(): Promise<Aesthetic[]> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase
@@ -649,6 +855,9 @@ export async function saveAdminAesthetic(
   payload: Partial<Aesthetic> & { name: string; slug: string },
   existingId?: string
 ): Promise<Aesthetic> {
+  if (!isSafeImageUrl(payload.cover_image)) {
+    throw new Error('Cover image must be a relative / path or valid https:// URL.');
+  }
   if (isSupabaseConfigured && supabase) {
     const row = {
       name: payload.name,
@@ -720,6 +929,9 @@ export async function saveAdminCollection(
   payload: Partial<Collection> & { title: string; slug: string; outfit_ids?: string[] },
   existingId?: string
 ): Promise<Collection> {
+  if (!isSafeImageUrl(payload.cover_image)) {
+    throw new Error('Cover image must be a relative / path or valid https:// URL.');
+  }
   if (isSupabaseConfigured && supabase) {
     const row = {
       title: payload.title,
@@ -743,15 +955,35 @@ export async function saveAdminCollection(
       colId = data.id;
     }
     if (colId && Array.isArray(payload.outfit_ids)) {
-      await supabase.from('collection_outfits').delete().eq('collection_id', colId);
-      if (payload.outfit_ids.length > 0) {
-        await supabase.from('collection_outfits').insert(
-          payload.outfit_ids.map((oid, idx) => ({
+      const uniqueOutfitIds = Array.from(new Set(payload.outfit_ids.filter(Boolean)));
+      // Upsert desired memberships first so a partial failure never wipes existing collection links
+      if (uniqueOutfitIds.length > 0) {
+        const { error: upsertLinkErr } = await supabase.from('collection_outfits').upsert(
+          uniqueOutfitIds.map((oid, idx) => ({
             collection_id: colId,
             outfit_id: oid,
             display_order: idx + 1,
-          }))
+          })),
+          { onConflict: 'collection_id,outfit_id' }
         );
+        if (upsertLinkErr) throw new Error(upsertLinkErr.message);
+      }
+      const { data: existingColLinks, error: readColLinksErr } = await supabase
+        .from('collection_outfits')
+        .select('outfit_id')
+        .eq('collection_id', colId);
+      if (readColLinksErr) throw new Error(readColLinksErr.message);
+      const desiredSet = new Set(uniqueOutfitIds);
+      const staleIds = (existingColLinks || [])
+        .map((r) => r.outfit_id as string)
+        .filter((oid) => !desiredSet.has(oid));
+      if (staleIds.length > 0) {
+        const { error: delLinkErr } = await supabase
+          .from('collection_outfits')
+          .delete()
+          .eq('collection_id', colId)
+          .in('outfit_id', staleIds);
+        if (delLinkErr) throw new Error(delLinkErr.message);
       }
     }
     const all = await fetchAdminCollections();
@@ -784,6 +1016,21 @@ export async function deleteAdminCollection(id: string): Promise<void> {
 }
 
 export async function saveAdminSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
+  for (const key of ['pinterest_url', 'instagram_url'] as const) {
+    const val = settings[key];
+    if (val !== undefined && typeof val !== 'string') {
+      throw new Error(`${key} must be a string URL or blank.`);
+    }
+    if (val && val.trim() && !safeExternalUrl(val)) {
+      throw new Error(`${key} must be a valid https:// or http:// URL or blank.`);
+    }
+  }
+  for (const key of ['hero_image', 'about_image'] as const) {
+    const val = settings[key];
+    if (val && typeof val === 'string' && !isSafeImageUrl(val)) {
+      throw new Error(`${key} must be a relative / path or valid https:// URL.`);
+    }
+  }
   if (isSupabaseConfigured && supabase) {
     const entries = Object.entries(settings).map(([setting_key, setting_value]) => ({
       setting_key,
@@ -826,7 +1073,8 @@ export async function uploadAdminImage(params: {
   }
 
   if (isSupabaseConfigured && supabase) {
-    const ext = params.file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const ext = MIME_TO_EXT[params.file.type];
+    if (!ext) throw new Error('Only JPEG, PNG, and WebP images are supported.');
     const filePath = `${crypto.randomUUID()}.${ext}`;
     const { error: uploadErr } = await supabase.storage.from(params.bucket).upload(filePath, params.file, {
       contentType: params.file.type,
@@ -850,7 +1098,10 @@ export async function uploadAdminImage(params: {
       })
       .select('*')
       .single();
-    if (metaErr) throw new Error(metaErr.message);
+    if (metaErr) {
+      await supabase.storage.from(params.bucket).remove([filePath]);
+      throw new Error(metaErr.message);
+    }
     return asset as MediaAsset;
   }
 
@@ -895,8 +1146,12 @@ export async function updateAdminMediaAlt(id: string, altText: string): Promise<
 
 export async function deleteAdminMedia(asset: MediaAsset): Promise<void> {
   if (isSupabaseConfigured && supabase) {
-    const objectKey = asset.storage_path.replace(`${asset.bucket_name}/`, '');
-    await supabase.storage.from(asset.bucket_name).remove([objectKey]);
+    const prefix = `${asset.bucket_name}/`;
+    const objectKey = asset.storage_path.startsWith(prefix)
+      ? asset.storage_path.slice(prefix.length)
+      : asset.storage_path;
+    const { error: storageErr } = await supabase.storage.from(asset.bucket_name).remove([objectKey]);
+    if (storageErr) throw new Error(storageErr.message);
     const { error } = await supabase.from('media_assets').delete().eq('id', asset.id);
     if (error) throw new Error(error.message);
     return;

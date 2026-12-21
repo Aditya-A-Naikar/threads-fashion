@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   addUserSavedOutfit,
   fetchUserSavedIds,
@@ -47,6 +47,11 @@ function writeLocalIds(ids: string[]) {
 export function SavedOutfitsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [savedIds, setSavedIds] = useState<string[]>(() => readLocalIds());
+  const savedIdsRef = useRef<string[]>(savedIds);
+
+  useEffect(() => {
+    savedIdsRef.current = savedIds;
+  }, [savedIds]);
 
   // Sync account-level saved outfits when authenticated, preserving local browser saves
   useEffect(() => {
@@ -57,12 +62,14 @@ export function SavedOutfitsProvider({ children }: { children: ReactNode }) {
         const remoteIds = await fetchUserSavedIds();
         const localIds = readLocalIds();
         const merged = Array.from(new Set([...localIds, ...remoteIds]));
-        for (const id of localIds) {
-          if (!remoteIds.includes(id)) {
-            await addUserSavedOutfit(id, user.id).catch(() => undefined);
-          }
+        const missingRemotely = localIds.filter((id) => !remoteIds.includes(id));
+        if (missingRemotely.length > 0) {
+          await Promise.allSettled(
+            missingRemotely.map((id) => addUserSavedOutfit(id, user.id))
+          );
         }
         if (active) {
+          savedIdsRef.current = merged;
           setSavedIds(merged);
           writeLocalIds(merged);
         }
@@ -78,11 +85,13 @@ export function SavedOutfitsProvider({ children }: { children: ReactNode }) {
   const isSaved = (outfitId: string) => savedIds.includes(outfitId);
 
   const toggleSave = async (outfitId: string): Promise<boolean> => {
-    const currentlySaved = savedIds.includes(outfitId);
+    const current = savedIdsRef.current;
+    const currentlySaved = current.includes(outfitId);
     const next = currentlySaved
-      ? savedIds.filter((id) => id !== outfitId)
-      : [outfitId, ...savedIds];
+      ? current.filter((id) => id !== outfitId)
+      : [outfitId, ...current];
 
+    savedIdsRef.current = next;
     setSavedIds(next);
     writeLocalIds(next);
 
@@ -99,7 +108,8 @@ export function SavedOutfitsProvider({ children }: { children: ReactNode }) {
   };
 
   const removeSaved = async (outfitId: string) => {
-    const next = savedIds.filter((id) => id !== outfitId);
+    const next = savedIdsRef.current.filter((id) => id !== outfitId);
+    savedIdsRef.current = next;
     setSavedIds(next);
     writeLocalIds(next);
     if (user) {

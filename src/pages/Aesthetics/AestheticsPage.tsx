@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 export function AestheticsPage() {
   const { settings } = useSiteSettings();
   const { data: aesthetics = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['aesthetics', 'directory'],
+    queryKey: ['aesthetics', 'published'],
     queryFn: fetchPublishedAesthetics,
   });
 
@@ -25,12 +25,12 @@ export function AestheticsPage() {
 
       <div className="mx-auto max-w-editorial px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="border-b border-[#D8D1C5] pb-8">
-          <p className="editorial-label text-[#898680]">DIRECTORY / GEN Z AESTHETICS</p>
+          <p className="editorial-label text-[#63605B]">DIRECTORY / GEN Z AESTHETICS</p>
           <h1 className="mt-3 font-editorial text-5xl text-[#171717] md:text-6xl">
             Explore the Aesthetics
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#30302E]">
-            Twelve distinct visual languages shaping contemporary Gen Z dressing—each indexed with
+            {aesthetics.length > 0 ? `${aesthetics.length} distinct` : 'Distinct'} visual languages shaping contemporary Gen Z dressing—each indexed with
             curated outfit references, garment notes, and pin-ready frames.
           </p>
         </div>
@@ -65,7 +65,7 @@ export function AestheticsPage() {
                     />
                   </Link>
 
-                  <div className="mt-4 flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.14em] text-[#898680]">
+                  <div className="mt-4 flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.14em] text-[#63605B]">
                     <span>INDEX {String(idx + 1).padStart(2, '0')}</span>
                     <span>
                       {aes.outfit_count} {aes.outfit_count === 1 ? 'Outfit' : 'Outfits'}
@@ -85,7 +85,7 @@ export function AestheticsPage() {
                       {aes.tags.slice(0, 4).map((t) => (
                         <span
                           key={t}
-                          className="border border-[#D8D1C5] px-2 py-0.5 font-mono text-[10px] text-[#898680]"
+                          className="border border-[#D8D1C5] px-2 py-0.5 font-mono text-[10px] text-[#63605B]"
                         >
                           #{t}
                         </span>

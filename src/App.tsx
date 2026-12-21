@@ -5,6 +5,7 @@ import { AuthProvider } from '@/hooks/useAuth';
 import { SavedOutfitsProvider } from '@/hooks/useSavedOutfits';
 import { SiteSettingsProvider } from '@/hooks/useSiteSettings';
 import { SiteLayout } from '@/components/layout/SiteLayout';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PageLoader } from '@/components/ui/LoadingStates';
 import { HomePage } from '@/pages/Home/HomePage';
 import { DiscoverPage } from '@/pages/Discover/DiscoverPage';
@@ -67,46 +68,48 @@ function PublicShell() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <SiteSettingsProvider>
-          <SavedOutfitsProvider>
-            <BrowserRouter>
-              <Suspense fallback={<PageLoader label="Loading Studio…" />}>
-                <Routes>
-                  <Route element={<PublicShell />}>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/discover" element={<DiscoverPage />} />
-                    <Route path="/outfit/:slug" element={<OutfitDetailPage />} />
-                    <Route path="/aesthetics" element={<AestheticsPage />} />
-                    <Route path="/aesthetics/:slug" element={<AestheticDetailPage />} />
-                    <Route path="/collections" element={<CollectionsPage />} />
-                    <Route path="/collections/:slug" element={<CollectionDetailPage />} />
-                    <Route path="/saved" element={<SavedPage />} />
-                    <Route path="/about" element={<AboutPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                    <Route path="/privacy" element={<PrivacyPolicyPage />} />
-                    <Route path="/terms" element={<TermsPage />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Route>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <SiteSettingsProvider>
+            <SavedOutfitsProvider>
+              <BrowserRouter>
+                <Suspense fallback={<PageLoader label="Loading page…" />}>
+                  <Routes>
+                    <Route element={<PublicShell />}>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/discover" element={<DiscoverPage />} />
+                      <Route path="/outfit/:slug" element={<OutfitDetailPage />} />
+                      <Route path="/aesthetics" element={<AestheticsPage />} />
+                      <Route path="/aesthetics/:slug" element={<AestheticDetailPage />} />
+                      <Route path="/collections" element={<CollectionsPage />} />
+                      <Route path="/collections/:slug" element={<CollectionDetailPage />} />
+                      <Route path="/saved" element={<SavedPage />} />
+                      <Route path="/about" element={<AboutPage />} />
+                      <Route path="/contact" element={<ContactPage />} />
+                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                      <Route path="/terms" element={<TermsPage />} />
+                      <Route path="*" element={<NotFoundPage />} />
+                    </Route>
 
-                  <Route path="/studio/login" element={<StudioLoginPage />} />
-                  <Route path="/studio" element={<StudioLayout />}>
-                    <Route index element={<StudioOverviewPage />} />
-                    <Route path="outfits" element={<StudioOutfitsPage />} />
-                    <Route path="aesthetics" element={<StudioAestheticsPage />} />
-                    <Route path="collections" element={<StudioCollectionsPage />} />
-                    <Route path="media" element={<StudioMediaPage />} />
-                    <Route path="inbox" element={<StudioInboxPage />} />
-                    <Route path="settings" element={<StudioSettingsPage />} />
-                  </Route>
-                </Routes>
-              </Suspense>
-            </BrowserRouter>
-          </SavedOutfitsProvider>
-        </SiteSettingsProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+                    <Route path="/studio/login" element={<StudioLoginPage />} />
+                    <Route path="/studio" element={<StudioLayout />}>
+                      <Route index element={<StudioOverviewPage />} />
+                      <Route path="outfits" element={<StudioOutfitsPage />} />
+                      <Route path="aesthetics" element={<StudioAestheticsPage />} />
+                      <Route path="collections" element={<StudioCollectionsPage />} />
+                      <Route path="media" element={<StudioMediaPage />} />
+                      <Route path="inbox" element={<StudioInboxPage />} />
+                      <Route path="settings" element={<StudioSettingsPage />} />
+                    </Route>
+                  </Routes>
+                </Suspense>
+              </BrowserRouter>
+            </SavedOutfitsProvider>
+          </SiteSettingsProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

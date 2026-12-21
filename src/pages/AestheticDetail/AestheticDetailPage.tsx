@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { fetchAestheticBySlug } from '@/services/api';
@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 export function AestheticDetailPage() {
   const { slug = '' } = useParams();
+  const navigate = useNavigate();
   const { settings } = useSiteSettings();
 
   const { data, isLoading, isError } = useQuery({
@@ -29,9 +30,7 @@ export function AestheticDetailPage() {
           title="Aesthetic not found."
           description="This aesthetic category is not currently published."
           actionLabel="All Aesthetics"
-          onAction={() => {
-            window.location.href = '/aesthetics';
-          }}
+          onAction={() => navigate('/aesthetics')}
         />
       </div>
     );
@@ -101,7 +100,7 @@ export function AestheticDetailPage() {
             <h2 className="font-editorial text-3xl text-[#171717]">
               Curated {aesthetic.name} Fits
             </h2>
-            <span className="editorial-label text-[#898680]">
+            <span className="editorial-label text-[#63605B]">
               {outfits.length} {outfits.length === 1 ? 'Outfit' : 'Outfits'}
             </span>
           </div>
@@ -112,9 +111,7 @@ export function AestheticDetailPage() {
               title={`No outfits published under ${aesthetic.name} yet.`}
               description="Explore the wider Discover archive or check related aesthetics below."
               actionLabel="Browse Discover"
-              onAction={() => {
-                window.location.href = '/discover';
-              }}
+              onAction={() => navigate('/discover')}
             />
           ) : (
             <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -134,7 +131,7 @@ export function AestheticDetailPage() {
         {/* Related Aesthetics */}
         {related_aesthetics.length > 0 && (
           <section className="border-t border-[#D8D1C5] pt-14">
-            <p className="editorial-label text-[#898680]">RELATED AESTHETICS</p>
+            <p className="editorial-label text-[#63605B]">RELATED AESTHETICS</p>
             <h2 className="mt-2 font-editorial text-3xl text-[#171717]">Continue Exploring</h2>
             <div className="mt-8 grid grid-cols-2 gap-6 lg:grid-cols-4">
               {related_aesthetics.map((rel) => (

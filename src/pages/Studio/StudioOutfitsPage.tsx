@@ -18,6 +18,7 @@ import {
   fetchAdminAesthetics,
   fetchAdminCollections,
   fetchAdminOutfits,
+  patchAdminOutfitFlags,
   saveAdminOutfit,
   uploadAdminImage,
 } from '@/services/api';
@@ -131,7 +132,7 @@ export function StudioOutfitsPage() {
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const { data: outfits = [], isLoading } = useQuery({
+  const { data: outfits = [], isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['admin', 'outfits'],
     queryFn: fetchAdminOutfits,
   });
@@ -145,6 +146,15 @@ export function StudioOutfitsPage() {
     queryKey: ['admin', 'collections'],
     queryFn: fetchAdminCollections,
   });
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewOpen]);
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -181,7 +191,7 @@ export function StudioOutfitsPage() {
         associated_entity_type: 'outfit',
         associated_entity_id: editing.id || null,
       });
-      setEditing({ ...editing, cover_image: asset.public_url });
+      setEditing((prev) => (prev ? { ...prev, cover_image: asset.public_url } : prev));
       setStatusMsg('Cover image uploaded cleanly.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Cover upload failed');
@@ -212,7 +222,7 @@ export function StudioOutfitsPage() {
           display_order: editing.media.length + uploaded.length + 1,
         });
       }
-      setEditing({ ...editing, media: [...editing.media, ...uploaded] });
+      setEditing((prev) => (prev ? { ...prev, media: [...prev.media, ...uploaded] } : prev));
       setStatusMsg(`Uploaded ${uploaded.length} gallery image(s).`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gallery upload failed');
@@ -254,6 +264,10 @@ export function StudioOutfitsPage() {
 
     if (!title || !slug) {
       setErrorMsg('Title and URL slug are required.');
+      return;
+    }
+    if (title.length < 2 || title.length > 140) {
+      setErrorMsg('Title must be between 2 and 140 characters.');
       return;
     }
 
@@ -318,13 +332,7 @@ export function StudioOutfitsPage() {
       return;
     }
     try {
-      await saveAdminOutfit(
-        {
-          ...outfit,
-          [field]: !outfit[field],
-        },
-        outfit.id
-      );
+      await patchAdminOutfitFlags(outfit, { [field]: !outfit[field] });
       invalidateAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to update outfit state');
@@ -343,6 +351,17 @@ export function StudioOutfitsPage() {
   };
 
   if (isLoading) return <PageLoader label="Loading outfits catalog…" />;
+
+  if (isError) {
+    return (
+      <div className="border border-[#6E2530] bg-[#EAE5DC]/45 p-6 text-sm text-[#6E2530]">
+        <p>Unable to load outfits: {loadError instanceof Error ? loadError.message : 'Unknown error'}</p>
+        <button type="button" onClick={() => void refetch()} className="mt-3 font-mono text-xs underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   const filtered = outfits.filter((o) =>
     `${o.title} ${o.slug} ${o.aesthetic?.name || ''} ${o.silhouette || ''}`
@@ -364,7 +383,7 @@ export function StudioOutfitsPage() {
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="editorial-label text-[#898680]">CONTENT / OUTFITS</p>
+            <p className="editorial-label text-[#63605B]">CONTENT / OUTFITS</p>
             <h1 className="mt-2 font-editorial text-4xl text-[#171717]">Outfit Management</h1>
           </div>
           <EditorialButton
@@ -417,7 +436,7 @@ export function StudioOutfitsPage() {
                   type="button"
                   onClick={() => setEditing(null)}
                   aria-label="Close outfit editor"
-                  className="p-2 text-[#898680] hover:text-[#171717]"
+                  className="p-2 text-[#63605B] hover:text-[#171717]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -444,8 +463,9 @@ export function StudioOutfitsPage() {
               <div className="space-y-4 lg:col-span-8">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Title *</label>
+                    <label htmlFor="outfit-title" className="editorial-label block text-[#30302E]">Title *</label>
                     <input
+                      id="outfit-title"
                       type="text"
                       required
                       value={editing.title}
@@ -461,8 +481,9 @@ export function StudioOutfitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">URL Slug *</label>
+                    <label htmlFor="outfit-slug" className="editorial-label block text-[#30302E]">URL Slug *</label>
                     <input
+                      id="outfit-slug"
                       type="text"
                       required
                       value={editing.slug}
@@ -473,8 +494,9 @@ export function StudioOutfitsPage() {
                 </div>
 
                 <div>
-                  <label className="editorial-label block text-[#30302E]">Editorial Description</label>
+                  <label htmlFor="outfit-description" className="editorial-label block text-[#30302E]">Editorial Description</label>
                   <textarea
+                    id="outfit-description"
                     rows={3}
                     value={editing.description}
                     onChange={(e) => setEditing({ ...editing, description: e.target.value })}
@@ -484,8 +506,9 @@ export function StudioOutfitsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Aesthetic</label>
+                    <label htmlFor="outfit-aesthetic" className="editorial-label block text-[#30302E]">Aesthetic</label>
                     <select
+                      id="outfit-aesthetic"
                       value={editing.aesthetic_id}
                       onChange={(e) => setEditing({ ...editing, aesthetic_id: e.target.value })}
                       className="mt-1 w-full border border-[#D8D1C5] bg-[#F5F2EC] px-3 py-2 text-xs"
@@ -497,8 +520,9 @@ export function StudioOutfitsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Season</label>
+                    <label htmlFor="outfit-season" className="editorial-label block text-[#30302E]">Season</label>
                     <select
+                      id="outfit-season"
                       value={editing.season}
                       onChange={(e) => setEditing({ ...editing, season: e.target.value as Season })}
                       className="mt-1 w-full border border-[#D8D1C5] bg-[#F5F2EC] px-3 py-2 text-xs"
@@ -509,8 +533,9 @@ export function StudioOutfitsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Presentation</label>
+                    <label htmlFor="outfit-presentation" className="editorial-label block text-[#30302E]">Presentation</label>
                     <select
+                      id="outfit-presentation"
                       value={editing.gender_presentation}
                       onChange={(e) =>
                         setEditing({
@@ -529,8 +554,9 @@ export function StudioOutfitsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Clothing Style</label>
+                    <label htmlFor="outfit-style" className="editorial-label block text-[#30302E]">Clothing Style</label>
                     <input
+                      id="outfit-style"
                       type="text"
                       value={editing.clothing_style}
                       onChange={(e) => setEditing({ ...editing, clothing_style: e.target.value })}
@@ -539,8 +565,9 @@ export function StudioOutfitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Silhouette</label>
+                    <label htmlFor="outfit-silhouette" className="editorial-label block text-[#30302E]">Silhouette</label>
                     <input
+                      id="outfit-silhouette"
                       type="text"
                       value={editing.silhouette}
                       onChange={(e) => setEditing({ ...editing, silhouette: e.target.value })}
@@ -549,8 +576,9 @@ export function StudioOutfitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">Occasion</label>
+                    <label htmlFor="outfit-occasion" className="editorial-label block text-[#30302E]">Occasion</label>
                     <input
+                      id="outfit-occasion"
                       type="text"
                       value={editing.occasion}
                       onChange={(e) => setEditing({ ...editing, occasion: e.target.value })}
@@ -562,10 +590,11 @@ export function StudioOutfitsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block text-[#30302E]">
+                    <label htmlFor="outfit-palette" className="editorial-label block text-[#30302E]">
                       Colour Palette (comma-separated)
                     </label>
                     <input
+                      id="outfit-palette"
                       type="text"
                       value={editing.colour_palette_text}
                       onChange={(e) => setEditing({ ...editing, colour_palette_text: e.target.value })}
@@ -574,10 +603,11 @@ export function StudioOutfitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">
+                    <label htmlFor="outfit-tags" className="editorial-label block text-[#30302E]">
                       Tags (comma-separated)
                     </label>
                     <input
+                      id="outfit-tags"
                       type="text"
                       value={editing.tags_text}
                       onChange={(e) => setEditing({ ...editing, tags_text: e.target.value })}
@@ -610,8 +640,9 @@ export function StudioOutfitsPage() {
                 {/* SEO Configuration */}
                 <div className="grid grid-cols-1 gap-4 border-t border-[#D8D1C5] pt-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block text-[#30302E]">SEO Title</label>
+                    <label htmlFor="outfit-seo-title" className="editorial-label block text-[#30302E]">SEO Title</label>
                     <input
+                      id="outfit-seo-title"
                       type="text"
                       value={editing.seo_title}
                       onChange={(e) => setEditing({ ...editing, seo_title: e.target.value })}
@@ -620,8 +651,9 @@ export function StudioOutfitsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block text-[#30302E]">SEO Description</label>
+                    <label htmlFor="outfit-seo-description" className="editorial-label block text-[#30302E]">SEO Description</label>
                     <input
+                      id="outfit-seo-description"
                       type="text"
                       value={editing.seo_description}
                       onChange={(e) => setEditing({ ...editing, seo_description: e.target.value })}
@@ -634,7 +666,7 @@ export function StudioOutfitsPage() {
 
               {/* Right Column: Cover Image Upload */}
               <div className="space-y-4 lg:col-span-4">
-                <label className="editorial-label block text-[#30302E]">Cover Image (Portrait)</label>
+                <label htmlFor="outfit-cover-url" className="editorial-label block text-[#30302E]">Cover Image (Portrait)</label>
                 <div className="border border-[#D8D1C5] bg-[#F5F2EC] p-3">
                   <EditorialImage
                     src={editing.cover_image}
@@ -654,6 +686,7 @@ export function StudioOutfitsPage() {
                       />
                     </label>
                     <input
+                      id="outfit-cover-url"
                       type="text"
                       value={editing.cover_image}
                       onChange={(e) => setEditing({ ...editing, cover_image: e.target.value })}
@@ -743,7 +776,7 @@ export function StudioOutfitsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-editorial text-2xl text-[#171717]">Outfit Breakdown Pieces</h3>
-                  <p className="text-xs text-[#898680]">
+                  <p className="text-xs text-[#63605B]">
                     Add styling pieces and optional genuine external source URLs (no fake prices).
                   </p>
                 </div>
@@ -881,7 +914,7 @@ export function StudioOutfitsPage() {
               placeholder="Filter outfits by title, slug, silhouette, or aesthetic…"
               className="w-full max-w-md border border-[#D8D1C5] bg-[#F5F2EC] px-3.5 py-2 text-sm focus:border-[#171717] focus:outline-none"
             />
-            <span className="font-mono text-xs text-[#898680]">{filtered.length} outfits</span>
+            <span className="font-mono text-xs text-[#63605B]">{filtered.length} outfits</span>
           </div>
 
           <div className="divide-y divide-[#D8D1C5] border border-[#D8D1C5] bg-[#F5F2EC]">
@@ -904,7 +937,7 @@ export function StudioOutfitsPage() {
                           'px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]',
                           outfit.is_published
                             ? 'bg-[#171717] text-[#F5F2EC]'
-                            : 'border border-[#D8D1C5] text-[#898680]'
+                            : 'border border-[#D8D1C5] text-[#63605B]'
                         )}
                       >
                         {outfit.is_published ? 'Published' : 'Draft'}
@@ -915,7 +948,7 @@ export function StudioOutfitsPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#898680]">
+                    <p className="mt-0.5 font-mono text-[11px] text-[#63605B]">
                       /outfit/{outfit.slug} · {outfit.aesthetic?.name || 'Unassigned'} · {outfit.season}
                       {outfit.silhouette ? ` · ${outfit.silhouette}` : ''}
                     </p>
@@ -932,7 +965,7 @@ export function StudioOutfitsPage() {
                       'border p-2 transition-colors',
                       outfit.is_featured
                         ? 'border-[#6E2530] bg-[#6E2530] text-[#F5F2EC]'
-                        : 'border-[#D8D1C5] text-[#898680] hover:border-[#171717]'
+                        : 'border-[#D8D1C5] text-[#63605B] hover:border-[#171717]'
                     )}
                   >
                     <Star className="h-3.5 w-3.5" />
@@ -976,6 +1009,9 @@ export function StudioOutfitsPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Outfit Editorial Preview"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewOpen(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/70 p-4"
         >
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-[#171717] bg-[#F5F2EC] p-6 sm:p-8">
@@ -988,7 +1024,7 @@ export function StudioOutfitsPage() {
             <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
               <EditorialImage src={editing.cover_image} alt={editing.title} aspect="2/3" />
               <div className="space-y-4">
-                <p className="editorial-label text-[#898680]">
+                <p className="editorial-label text-[#63605B]">
                   {editing.season} · {editing.gender_presentation}
                   {editing.silhouette ? ` · ${editing.silhouette}` : ''}
                 </p>
@@ -998,7 +1034,7 @@ export function StudioOutfitsPage() {
                 <p className="text-sm leading-relaxed text-[#30302E]">{editing.description}</p>
                 {editing.items.length > 0 && (
                   <div className="space-y-2 border-t border-[#D8D1C5] pt-4">
-                    <p className="editorial-label text-[#898680]">STYLING BREAKDOWN</p>
+                    <p className="editorial-label text-[#63605B]">STYLING BREAKDOWN</p>
                     {editing.items.map((it, idx) => (
                       <div key={idx} className="text-xs">
                         <span className="font-mono text-[#6E2530]">{it.item_category}:</span>{' '}

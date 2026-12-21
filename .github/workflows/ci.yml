@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test, Build & Security Gates
+    runs-on: ubuntu-latest
+    env:
+      VITE_SITE_URL: https://threads.aditya-naikar5002.workers.dev
+      CI_REQUIRE_SITE_URL: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: API security and unit tests
+        run: npm test
+
+      - name: Secret pattern scan
+        run: |
+          if grep -rnE "SERVICE_ROLE_KEY\s*=\s*['\"][^'\"]+['\"]|sbp_[a-zA-Z0-9]{20,}|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\." src server scripts supabase public 2>/dev/null; then
+            echo "ERROR: Potential secret literal detected in tracked files."
+            exit 1
+          fi
+          echo "Secret pattern scan passed."
+
+      - name: Production build (SEO + tsc + Vite)
+        run: npm run build
+
+      - name: Verify generated sitemap and robots.txt
+        run: npm run verify:seo
+
+      - name: Production dependency audit (advisory report)
+        # Reports remaining advisories without masking react-router-dom@6 until scheduled v7 upgrade.
+        run: npm audit --omit=dev --audit-level=critical

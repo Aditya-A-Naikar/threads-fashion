@@ -73,6 +73,35 @@ function extensionForMime(mimeType) {
   return null;
 }
 
+function isValidHttpUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSafeImageUrl(raw) {
+  if (raw === undefined || raw === null) return true;
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  return isValidHttpUrl(trimmed);
+}
+
+function safeDecodeSegment(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    const err = new Error('Malformed URL encoding');
+    err.status = 400;
+    throw err;
+  }
+}
+
 export function createThreadsServer(options = {}) {
   const dbPath = options.dbPath || process.env.THREADS_DB_PATH || process.env.OFFSCRIPT_DB_PATH || './data/threads.sqlite';
   const uploadsDir = path.resolve(options.uploadsDir || process.env.THREADS_UPLOADS_DIR || process.env.OFFSCRIPT_UPLOADS_DIR || './uploads');
@@ -83,17 +112,25 @@ export function createThreadsServer(options = {}) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 
-  // Sliding-window in-memory rate limiter for public write endpoints & login
+  // Sliding-window in-memory rate limiter for public write endpoints & login (bounded memory)
   const rateBuckets = new Map();
   function checkRateLimit(key, limit, windowMs) {
     const now = Date.now();
-    const list = (rateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (rateBuckets.size > 5000) {
+      for (const [k, entry] of rateBuckets.entries()) {
+        const fresh = entry.ts.filter((ts) => now - ts < entry.windowMs);
+        if (fresh.length === 0) rateBuckets.delete(k);
+        else rateBuckets.set(key === k ? key : k, { ts: fresh, windowMs: entry.windowMs });
+      }
+    }
+    const existing = rateBuckets.get(key);
+    const list = (existing ? existing.ts : []).filter((ts) => now - ts < windowMs);
     if (list.length >= limit) {
-      rateBuckets.set(key, list);
+      rateBuckets.set(key, { ts: list, windowMs });
       return false;
     }
     list.push(now);
-    rateBuckets.set(key, list);
+    rateBuckets.set(key, { ts: list, windowMs });
     return true;
   }
 
@@ -109,25 +146,35 @@ export function createThreadsServer(options = {}) {
   async function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
     return new Promise((resolve, reject) => {
       let size = 0;
+      let tooLarge = false;
       const chunks = [];
       req.on('data', (chunk) => {
+        if (tooLarge) return;
         size += chunk.length;
         if (size > maxBytes) {
+          tooLarge = true;
+          chunks.length = 0;
           reject(Object.assign(new Error('Request payload too large'), { status: 413 }));
-          req.destroy();
           return;
         }
         chunks.push(chunk);
       });
       req.on('end', () => {
+        if (tooLarge) return;
         if (chunks.length === 0) return resolve({});
         try {
-          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return reject(Object.assign(new Error('JSON body must be an object'), { status: 400 }));
+          }
+          resolve(parsed);
         } catch {
           reject(Object.assign(new Error('Invalid JSON payload'), { status: 400 }));
         }
       });
-      req.on('error', reject);
+      req.on('error', (err) => {
+        if (!tooLarge) reject(err);
+      });
     });
   }
 
@@ -280,8 +327,8 @@ export function createThreadsServer(options = {}) {
       return;
     }
     const safeFile = path.basename(segments[1]);
-    const fullPath = path.join(uploadsDir, segments[0], safeFile);
-    if (!fullPath.startsWith(uploadsDir) || !fs.existsSync(fullPath)) {
+    const fullPath = path.resolve(uploadsDir, segments[0], safeFile);
+    if (!fullPath.startsWith(`${uploadsDir}${path.sep}`) || !fs.existsSync(fullPath)) {
       res.writeHead(404);
       res.end('Not found');
       return;
@@ -298,7 +345,12 @@ export function createThreadsServer(options = {}) {
 
   const server = http.createServer(async (req, res) => {
     const host = req.headers.host || 'localhost';
-    const url = new URL(req.url || '/', `http://${host}`);
+    let url;
+    try {
+      url = new URL(req.url || '/', `http://${host}`);
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid request URL' });
+    }
     const pathname = url.pathname;
     const method = req.method || 'GET';
     const clientIp = req.socket.remoteAddress || 'unknown';
@@ -315,6 +367,34 @@ export function createThreadsServer(options = {}) {
     }
 
     try {
+      const isPrivatePath =
+        pathname.startsWith('/api/auth/') ||
+        pathname.startsWith('/api/admin/') ||
+        pathname === '/api/saved' ||
+        pathname.startsWith('/api/saved/');
+
+      if (isPrivatePath) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Pragma', 'no-cache');
+      }
+
+      const isMutating =
+        method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+      if (isPrivatePath && isMutating && req.headers.origin) {
+        let originHost = '';
+        try {
+          originHost = new URL(req.headers.origin).host.toLowerCase();
+        } catch {
+          return sendJson(res, 403, { error: 'Invalid Origin header' });
+        }
+        const reqHost = String(req.headers.host || '').toLowerCase();
+        const isProd = process.env.NODE_ENV === 'production';
+        const allowedDevOrigins = new Set(['localhost:5173', '127.0.0.1:5173']);
+        if (originHost !== reqHost && (isProd || !allowedDevOrigins.has(originHost))) {
+          return sendJson(res, 403, { error: 'Cross-origin request rejected' });
+        }
+      }
+
       // Health check
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, { ok: true, mode: 'local-sqlite' });
@@ -366,11 +446,19 @@ export function createThreadsServer(options = {}) {
       }
 
       if (pathname === '/api/auth/logout' && method === 'POST') {
-        return sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildClearSessionCookie() });
+        return sendJson(
+          res,
+          200,
+          { ok: true },
+          { 'Set-Cookie': buildClearSessionCookie(process.env.NODE_ENV === 'production') }
+        );
       }
 
       // Optional reader registration (NEVER grants admin role)
       if (pathname === '/api/auth/register' && method === 'POST') {
+        if (!checkRateLimit(`register:${clientIp}`, 10, 60_000)) {
+          return sendJson(res, 429, { error: 'Too many registration attempts. Please wait a minute.' });
+        }
         const body = await readJsonBody(req);
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
@@ -419,7 +507,7 @@ export function createThreadsServer(options = {}) {
       }
 
       if (pathname.startsWith('/api/aesthetics/') && method === 'GET') {
-        const slug = decodeURIComponent(pathname.slice('/api/aesthetics/'.length));
+        const slug = safeDecodeSegment(pathname.slice('/api/aesthetics/'.length));
         const row = db
           .prepare('SELECT * FROM aesthetics WHERE slug = ? AND is_published = 1')
           .get(slug);
@@ -453,7 +541,7 @@ export function createThreadsServer(options = {}) {
       }
 
       if (pathname.startsWith('/api/collections/') && method === 'GET') {
-        const slug = decodeURIComponent(pathname.slice('/api/collections/'.length));
+        const slug = safeDecodeSegment(pathname.slice('/api/collections/'.length));
         const row = db
           .prepare('SELECT * FROM collections WHERE slug = ? AND is_published = 1')
           .get(slug);
@@ -485,9 +573,11 @@ export function createThreadsServer(options = {}) {
           const rows = db
             .prepare(`SELECT * FROM outfits WHERE is_published = 1 AND id IN (${placeholders})`)
             .all(...ids);
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
           return sendJson(res, 200, {
-            outfits: rows.map((r) => formatOutfit(r, false)),
-            total: rows.length,
+            outfits: ordered.map((r) => formatOutfit(r, false)),
+            total: ordered.length,
             page: 1,
             totalPages: 1,
             facets: {},
@@ -583,7 +673,7 @@ export function createThreadsServer(options = {}) {
       }
 
       if (pathname.startsWith('/api/outfits/') && method === 'GET') {
-        const slug = decodeURIComponent(pathname.slice('/api/outfits/'.length));
+        const slug = safeDecodeSegment(pathname.slice('/api/outfits/'.length));
         const row = db
           .prepare('SELECT * FROM outfits WHERE slug = ? AND is_published = 1')
           .get(slug);
@@ -742,12 +832,30 @@ export function createThreadsServer(options = {}) {
         if (!outfit) {
           return sendJson(res, 404, { error: 'Published outfit not found' });
         }
+        const recentSaveDup =
+          eventType === 'save_action' && sessionId
+            ? db
+                .prepare(
+                  `SELECT 1 FROM content_events
+                   WHERE outfit_id = ?
+                     AND event_type = 'save_action'
+                     AND anonymous_session_id = ?
+                     AND created_at >= datetime('now', '-60 seconds')
+                   LIMIT 1`
+                )
+                .get(outfitId, sessionId)
+            : null;
+
         db.prepare(
           'INSERT INTO content_events (id, outfit_id, event_type, anonymous_session_id) VALUES (?, ?, ?, ?)'
         ).run(crypto.randomUUID(), outfitId, eventType, sessionId);
 
         if (eventType === 'save_action') {
-          db.prepare('UPDATE outfits SET save_count = save_count + 1 WHERE id = ?').run(outfitId);
+          const allowIncrement =
+            !recentSaveDup && checkRateLimit(`save-inc:${clientIp}:${outfitId}`, 1, 60_000);
+          if (allowIncrement) {
+            db.prepare('UPDATE outfits SET save_count = save_count + 1 WHERE id = ?').run(outfitId);
+          }
         }
         return sendJson(res, 201, { recorded: true });
       }
@@ -917,6 +1025,9 @@ export function createThreadsServer(options = {}) {
           if (name.length < 2 || !SLUG_RE.test(slug)) {
             return sendJson(res, 400, { error: 'Valid name and lowercase hyphenated slug required.' });
           }
+          if (!isSafeImageUrl(body.cover_image)) {
+            return sendJson(res, 400, { error: 'Cover image must be a relative / path or valid https:// URL.' });
+          }
           const dup = db.prepare('SELECT id FROM aesthetics WHERE slug = ?').get(slug);
           if (dup) return sendJson(res, 409, { error: 'Aesthetic slug already exists.' });
 
@@ -947,6 +1058,9 @@ export function createThreadsServer(options = {}) {
           const slug = String(body.slug || '').trim().toLowerCase();
           if (name.length < 2 || !SLUG_RE.test(slug)) {
             return sendJson(res, 400, { error: 'Valid name and slug required.' });
+          }
+          if (!isSafeImageUrl(body.cover_image)) {
+            return sendJson(res, 400, { error: 'Cover image must be a relative / path or valid https:// URL.' });
           }
           const dup = db.prepare('SELECT id FROM aesthetics WHERE slug = ? AND id != ?').get(slug, id);
           if (dup) return sendJson(res, 409, { error: 'Slug already in use.' });
@@ -987,6 +1101,9 @@ export function createThreadsServer(options = {}) {
           const slug = String(body.slug || '').trim().toLowerCase();
           if (title.length < 2 || !SLUG_RE.test(slug)) {
             return sendJson(res, 400, { error: 'Valid title and slug required.' });
+          }
+          if (!isSafeImageUrl(body.cover_image)) {
+            return sendJson(res, 400, { error: 'Cover image must be a relative / path or valid https:// URL.' });
           }
           const dup = db.prepare('SELECT id FROM collections WHERE slug = ?').get(slug);
           if (dup) return sendJson(res, 409, { error: 'Collection slug already exists.' });
@@ -1030,6 +1147,9 @@ export function createThreadsServer(options = {}) {
           const slug = String(body.slug || '').trim().toLowerCase();
           if (title.length < 2 || !SLUG_RE.test(slug)) {
             return sendJson(res, 400, { error: 'Valid title and slug required.' });
+          }
+          if (!isSafeImageUrl(body.cover_image)) {
+            return sendJson(res, 400, { error: 'Cover image must be a relative / path or valid https:// URL.' });
           }
           const dup = db.prepare('SELECT id FROM collections WHERE slug = ? AND id != ?').get(slug, id);
           if (dup) return sendJson(res, 409, { error: 'Collection slug already in use.' });
@@ -1080,10 +1200,19 @@ export function createThreadsServer(options = {}) {
           );
           for (const [key, val] of Object.entries(body.settings || {})) {
             if (!/^[a-z0-9_]{2,64}$/.test(key)) continue;
-            if ((key === 'pinterest_url' || key === 'instagram_url') && val) {
-              if (!/^https?:\/\//i.test(String(val))) {
+            if (typeof val !== 'string') {
+              return sendJson(res, 400, { error: `${key} must be a string value.` });
+            }
+            if ((key === 'pinterest_url' || key === 'instagram_url') && val.trim()) {
+              if (!isValidHttpUrl(val)) {
                 return sendJson(res, 400, { error: `${key} must be a valid https:// URL or blank.` });
               }
+            }
+            if ((key === 'hero_image' || key === 'about_image') && val.trim() && !isSafeImageUrl(val)) {
+              return sendJson(res, 400, { error: `${key} must be a relative / path or valid https:// URL.` });
+            }
+            if (key === 'contact_email' && val.trim() && !EMAIL_RE.test(val.trim())) {
+              return sendJson(res, 400, { error: 'contact_email must be a valid email address or blank.' });
             }
             upsert.run(crypto.randomUUID(), key, JSON.stringify(val));
           }
@@ -1125,14 +1254,20 @@ export function createThreadsServer(options = {}) {
           if (!fs.existsSync(bucketDir)) fs.mkdirSync(bucketDir, { recursive: true });
           const fileName = `${crypto.randomUUID()}.${ext}`;
           const storagePath = `${bucket}/${fileName}`;
-          fs.writeFileSync(path.join(bucketDir, fileName), buffer);
+          const writtenPath = path.resolve(bucketDir, fileName);
+          fs.writeFileSync(writtenPath, buffer);
 
           const publicUrl = `/uploads/${storagePath}`;
           const id = crypto.randomUUID();
-          db.prepare(
-            `INSERT INTO media_assets (id, bucket_name, storage_path, public_url, alt_text, mime_type, file_size, associated_entity_type, associated_entity_id, is_public)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-          ).run(id, bucket, storagePath, publicUrl, altText, mimeType, buffer.length, assocType, assocId);
+          try {
+            db.prepare(
+              `INSERT INTO media_assets (id, bucket_name, storage_path, public_url, alt_text, mime_type, file_size, associated_entity_type, associated_entity_id, is_public)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+            ).run(id, bucket, storagePath, publicUrl, altText, mimeType, buffer.length, assocType, assocId);
+          } catch (dbErr) {
+            if (fs.existsSync(writtenPath)) fs.unlinkSync(writtenPath);
+            throw dbErr;
+          }
 
           const asset = db.prepare('SELECT * FROM media_assets WHERE id = ?').get(id);
           return sendJson(res, 201, { asset });
@@ -1152,8 +1287,8 @@ export function createThreadsServer(options = {}) {
           const id = decodeURIComponent(pathname.slice('/api/admin/media/'.length));
           const existing = db.prepare('SELECT * FROM media_assets WHERE id = ?').get(id);
           if (!existing) return sendJson(res, 404, { error: 'Media asset not found' });
-          const fullPath = path.join(uploadsDir, existing.storage_path);
-          if (fullPath.startsWith(uploadsDir) && fs.existsSync(fullPath)) {
+          const fullPath = path.resolve(uploadsDir, existing.storage_path);
+          if (fullPath.startsWith(`${uploadsDir}${path.sep}`) && fs.existsSync(fullPath)) {
             fs.unlinkSync(fullPath);
           }
           db.prepare('DELETE FROM media_assets WHERE id = ?').run(id);
@@ -1205,7 +1340,11 @@ export function createThreadsServer(options = {}) {
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
       const status = err?.status || 500;
-      const message = err instanceof Error ? err.message : 'Internal server error';
+      if (status >= 500) {
+        console.error('API server error:', err);
+        return sendJson(res, status, { error: 'Internal server error' });
+      }
+      const message = err instanceof Error ? err.message : 'Request failed';
       return sendJson(res, status, { error: message });
     }
   });
@@ -1227,6 +1366,9 @@ function validateOutfitPayload(body) {
   if (!SLUG_RE.test(slug)) {
     return { error: 'Slug must use lowercase letters, numbers, and single hyphens.' };
   }
+  if (!isSafeImageUrl(coverImage)) {
+    return { error: 'Cover image must be a relative / path or valid https:// URL.' };
+  }
   if (!ALLOWED_SEASONS.has(season)) {
     return { error: 'Invalid season value.' };
   }
@@ -1247,8 +1389,11 @@ function validateOutfitPayload(body) {
     if (!itemName) {
       return { error: 'Each outfit piece must include an item name.' };
     }
-    if (extUrl && !/^https?:\/\//i.test(extUrl)) {
-      return { error: 'External item URLs must begin with https:// or http://' };
+    if (extUrl && !isValidHttpUrl(extUrl)) {
+      return { error: 'External item URLs must be valid https:// or http:// URLs.' };
+    }
+    if (!isSafeImageUrl(it.image_url)) {
+      return { error: 'Outfit item image URLs must be relative / paths or valid https:// URLs.' };
     }
     cleanItems.push({
       item_category: cat,
@@ -1261,6 +1406,11 @@ function validateOutfitPayload(body) {
   }
 
   const rawMedia = Array.isArray(body.media) ? body.media : [];
+  for (const m of rawMedia) {
+    if (!isSafeImageUrl(m?.image_url)) {
+      return { error: 'Gallery image URLs must be relative / paths or valid https:// URLs.' };
+    }
+  }
   const cleanMedia = rawMedia
     .filter((m) => String(m?.image_url || '').trim())
     .map((m, idx) => ({
@@ -1327,13 +1477,27 @@ function replaceOutfitChildren(db, outfitId, media, items, collectionIds = null)
   }
 
   if (Array.isArray(collectionIds)) {
-    db.prepare('DELETE FROM collection_outfits WHERE outfit_id = ?').run(outfitId);
+    const existingRows = db
+      .prepare('SELECT collection_id FROM collection_outfits WHERE outfit_id = ?')
+      .all(outfitId);
+    const existingSet = new Set(existingRows.map((r) => r.collection_id));
+    const desiredSet = new Set(collectionIds.filter(Boolean).map(String));
+    const delLink = db.prepare('DELETE FROM collection_outfits WHERE outfit_id = ? AND collection_id = ?');
+    for (const cid of existingSet) {
+      if (!desiredSet.has(cid)) delLink.run(outfitId, cid);
+    }
     const insLink = db.prepare(
       'INSERT OR IGNORE INTO collection_outfits (id, collection_id, outfit_id, display_order) VALUES (?, ?, ?, ?)'
     );
-    collectionIds.forEach((cid, idx) => {
-      if (cid) insLink.run(crypto.randomUUID(), cid, outfitId, idx + 1);
-    });
+    const maxStmt = db.prepare(
+      'SELECT COALESCE(MAX(display_order), 0) AS max_order FROM collection_outfits WHERE collection_id = ?'
+    );
+    for (const cid of desiredSet) {
+      if (!existingSet.has(cid)) {
+        const nextOrder = (maxStmt.get(cid)?.max_order ?? 0) + 1;
+        insLink.run(crypto.randomUUID(), cid, outfitId, nextOrder);
+      }
+    }
   }
 }
 

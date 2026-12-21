@@ -34,6 +34,7 @@ export function verifyPassword(password, storedHash) {
   const parts = String(storedHash || '').split(':');
   if (parts.length !== 2) return false;
   const [salt, expectedHex] = parts;
+  if (!/^[a-f0-9]+$/i.test(salt) || !/^[a-f0-9]+$/i.test(expectedHex)) return false;
   const derived = crypto.scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   if (derived.length !== expected.length) return false;
@@ -48,8 +49,10 @@ export function signSessionToken(userId, secret) {
 }
 
 export function verifySessionToken(token, secret) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [payload, sig] = token.split('.');
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
   const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   const sigBuf = Buffer.from(sig);
   const expBuf = Buffer.from(expectedSig);
@@ -97,8 +100,10 @@ export function buildSessionCookie(token, isProd = false) {
   return parts.join('; ');
 }
 
-export function buildClearSessionCookie() {
-  return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+export function buildClearSessionCookie(isProd = false) {
+  const parts = [`${COOKIE_NAME}=`, 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=0'];
+  if (isProd) parts.push('Secure');
+  return parts.join('; ');
 }
 
 export function getAuthenticatedUser(req, db, secret) {

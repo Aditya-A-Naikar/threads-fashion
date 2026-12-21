@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Bookmark, ExternalLink, Menu, Search, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { useSavedOutfits } from '@/hooks/useSavedOutfits';
+import { safeExternalUrl } from '@/utils/pinterest';
 import { ThreadsLogo } from '@/components/editorial/ThreadsLogo';
 
 const NAV_ITEMS = [
@@ -22,6 +23,19 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const pinterestHref = safeExternalUrl(settings.pinterest_url);
+
+  useEffect(() => {
+    if (!mobileOpen && !searchOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, searchOpen]);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -42,7 +56,10 @@ export function Header() {
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            onClick={() => setMobileOpen((v) => !v)}
+            onClick={() => {
+              setSearchOpen(false);
+              setMobileOpen((v) => !v);
+            }}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             className="-ml-1.5 p-1.5 text-[#171717] transition-colors hover:text-[#6E2530] lg:hidden"
@@ -54,7 +71,7 @@ export function Header() {
             to="/"
             onClick={() => setMobileOpen(false)}
             className="shrink-0 py-1"
-            aria-label="THREADZZ home"
+            aria-label={`${settings.brand_name || 'THREADZZ'} home`}
           >
             <ThreadsLogo
               customText={settings.logo_text || settings.brand_name || 'THREADZZ'}
@@ -74,7 +91,7 @@ export function Header() {
               className={({ isActive }) =>
                 clsx(
                   'editorial-underline py-1 text-xs font-medium uppercase tracking-[0.14em] transition-colors whitespace-nowrap',
-                  isActive ? 'text-[#171717]' : 'text-[#898680] hover:text-[#171717]'
+                  isActive ? 'text-[#171717]' : 'text-[#63605B] hover:text-[#171717]'
                 )
               }
             >
@@ -87,7 +104,10 @@ export function Header() {
         <div className="flex shrink-0 items-center gap-3 sm:gap-4">
           <button
             type="button"
-            onClick={() => setSearchOpen((v) => !v)}
+            onClick={() => {
+              setMobileOpen(false);
+              setSearchOpen((v) => !v);
+            }}
             aria-label="Toggle archive search"
             aria-expanded={searchOpen}
             className="flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-[#30302E] transition-colors hover:text-[#171717]"
@@ -103,12 +123,12 @@ export function Header() {
           >
             <Bookmark className={clsx('h-4 w-4', savedCount > 0 && 'fill-[#6E2530] text-[#6E2530]')} />
             <span className="hidden sm:inline">Saved</span>
-            <span className="font-mono text-[11px] text-[#898680]">({savedCount})</span>
+            <span className="font-mono text-[11px] text-[#63605B]">({savedCount})</span>
           </Link>
 
-          {settings.pinterest_url ? (
+          {pinterestHref ? (
             <a
-              href={settings.pinterest_url}
+              href={pinterestHref}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden items-center gap-1 border border-[#171717] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#171717] transition-colors hover:bg-[#171717] hover:text-[#F5F2EC] md:inline-flex"
@@ -141,7 +161,7 @@ export function Header() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search coats, city nights, campus denim, silhouettes..."
-              className="w-full border-b border-[#898680] bg-transparent py-1.5 text-sm text-[#171717] placeholder:text-[#898680] focus:border-[#171717] focus:outline-none"
+              className="w-full border-b border-[#63605B] bg-transparent py-1.5 text-sm text-[#171717] placeholder:text-[#63605B] focus:border-[#171717] focus:outline-none"
             />
             <button
               type="submit"
@@ -153,7 +173,7 @@ export function Header() {
               type="button"
               onClick={() => setSearchOpen(false)}
               aria-label="Close search"
-              className="p-1 text-[#898680] hover:text-[#171717]"
+              className="p-1 text-[#63605B] hover:text-[#171717]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -196,9 +216,9 @@ export function Header() {
               >
                 Contact
               </Link>
-              {settings.pinterest_url && (
+              {pinterestHref && (
                 <a
-                  href={settings.pinterest_url}
+                  href={pinterestHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="editorial-label text-[#6E2530]"
