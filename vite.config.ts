@@ -9,7 +9,8 @@ const srcDir = decodeURIComponent(new URL('./src', import.meta.url).pathname).re
 /**
  * Inlines the small compiled stylesheet (~6.4 KB gzip) into index.html so
  * mobile FCP/LCP avoids a render-blocking external CSS round-trip.
- * Safe under CSP style-src 'self' 'unsafe-inline'.
+ * Tightened CSP SHA-256 hashes are written to dist/_headers by
+ * scripts/build-csp-headers.mjs immediately after Vite finishes bundling.
  */
 function inlineSingleStylesheet(): Plugin {
   return {
