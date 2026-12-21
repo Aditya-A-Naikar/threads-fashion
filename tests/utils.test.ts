@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { slugify } from '../src/utils/slugify';
-import { buildPinterestShareUrl } from '../src/utils/pinterest';
+import { buildPinterestShareUrl, isSafeImageUrl, resolveAbsoluteUrl, safeExternalUrl } from '../src/utils/pinterest';
 
 describe('slugify', () => {
   it('converts editorial titles into clean lowercase slugs', () => {
@@ -21,5 +21,29 @@ describe('buildPinterestShareUrl', () => {
     expect(parsed.searchParams.get('url')).toContain('/outfit/charcoal-overcoat-wide-vintage-denim');
     expect(parsed.searchParams.get('media')).toContain('/images/hero-main.jpg');
     expect(parsed.searchParams.get('description')).toBe('Charcoal overcoat and wide denim');
+  });
+});
+
+describe('safeExternalUrl', () => {
+  it('allows only valid http and https URLs and blocks unsafe schemes', () => {
+    expect(safeExternalUrl('https://www.pinterest.com/threadzz/')).toBe('https://www.pinterest.com/threadzz/');
+    expect(safeExternalUrl('http://example.com/look')).toBe('http://example.com/look');
+    expect(safeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(safeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(safeExternalUrl('not-a-url')).toBeNull();
+    expect(safeExternalUrl('')).toBeNull();
+    expect(safeExternalUrl(null)).toBeNull();
+  });
+});
+
+describe('isSafeImageUrl & resolveAbsoluteUrl', () => {
+  it('blocks unsafe image URL schemes and protocol-relative URLs', () => {
+    expect(isSafeImageUrl('/images/hero-main.jpg')).toBe(true);
+    expect(isSafeImageUrl('https://cdn.example.com/a.webp')).toBe(true);
+    expect(isSafeImageUrl('')).toBe(true);
+    expect(isSafeImageUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeImageUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+    expect(isSafeImageUrl('//evil.example/x.jpg')).toBe(false);
+    expect(resolveAbsoluteUrl('//evil.example/x.jpg')).toBe('');
   });
 });

@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 export function CollectionsPage() {
   const { settings } = useSiteSettings();
   const { data: collections = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['collections', 'all'],
+    queryKey: ['collections', 'published'],
     queryFn: () => fetchPublishedCollections(false),
   });
 
@@ -25,7 +25,7 @@ export function CollectionsPage() {
 
       <div className="mx-auto max-w-editorial px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="border-b border-[#D8D1C5] pb-8">
-          <p className="editorial-label text-[#898680]">CURATED CHAPTERS / COLLECTIONS</p>
+          <p className="editorial-label text-[#63605B]">CURATED CHAPTERS / COLLECTIONS</p>
           <h1 className="mt-3 font-editorial text-5xl text-[#171717] md:text-6xl">
             Editorial Collections
           </h1>
@@ -78,7 +78,7 @@ export function CollectionsPage() {
 
                     {/* Right Editorial Summary & 3 Collection-Only Thumbnails */}
                     <div className="space-y-5 lg:col-span-6">
-                      <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono uppercase tracking-[0.14em] text-[#898680]">
+                      <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-mono uppercase tracking-[0.14em] text-[#63605B]">
                         <span className="text-[#6E2530]">CHAPTER {chapterLabel}</span>
                         {col.season && (
                           <>
@@ -135,7 +135,7 @@ export function CollectionsPage() {
                             ))}
                           </div>
                           {extraCount > 0 && (
-                            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#898680]">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#63605B]">
                               + {extraCount} more curated {extraCount === 1 ? 'look' : 'looks'} inside
                             </p>
                           )}

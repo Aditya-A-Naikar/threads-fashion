@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { safeExternalUrl } from '@/utils/pinterest';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialImage } from '@/components/ui/EditorialImage';
 import { EditorialButton } from '@/components/ui/EditorialButton';
@@ -8,6 +9,7 @@ import { NewsletterForm } from '@/components/forms/NewsletterForm';
 
 export function AboutPage() {
   const { settings } = useSiteSettings();
+  const pinterestHref = safeExternalUrl(settings.pinterest_url);
 
   return (
     <>
@@ -43,8 +45,8 @@ export function AboutPage() {
                   Browse the Archive <ArrowRight className="h-3.5 w-3.5" />
                 </EditorialButton>
               </Link>
-              {settings.pinterest_url && (
-                <a href={settings.pinterest_url} target="_blank" rel="noopener noreferrer">
+              {pinterestHref && (
+                <a href={pinterestHref} target="_blank" rel="noopener noreferrer">
                   <EditorialButton variant="outline" size="md">
                     Pinterest Profile <ArrowUpRight className="h-3.5 w-3.5" />
                   </EditorialButton>
@@ -66,7 +68,7 @@ export function AboutPage() {
                 aspect="2/3"
                 eager
               />
-              <p className="mt-3 editorial-label text-[#898680]">
+              <p className="mt-3 editorial-label text-[#63605B]">
                 STILL LIFE / TEXTURE &amp; PROPORTION STUDY
               </p>
             </div>
@@ -76,7 +78,7 @@ export function AboutPage() {
         {/* Three Editorial Pillars */}
         <div className="grid grid-cols-1 gap-8 border-b border-[#D8D1C5] py-14 md:grid-cols-3">
           <div className="space-y-2">
-            <p className="editorial-label text-[#898680]">01 / PERSONAL STYLE</p>
+            <p className="editorial-label text-[#63605B]">01 / PERSONAL STYLE</p>
             <h2 className="font-editorial text-2xl text-[#171717]">Silhouettes over hype.</h2>
             <p className="text-sm leading-relaxed text-[#30302E]">
               Focused on proportion, colour balance, and repeatable daily uniforms built for Gen Z
@@ -84,7 +86,7 @@ export function AboutPage() {
             </p>
           </div>
           <div className="space-y-2">
-            <p className="editorial-label text-[#898680]">02 / EDITORIAL ARCHIVE</p>
+            <p className="editorial-label text-[#63605B]">02 / EDITORIAL ARCHIVE</p>
             <h2 className="font-editorial text-2xl text-[#171717]">Broken down by piece.</h2>
             <p className="text-sm leading-relaxed text-[#30302E]">
               Each look separates outerwear, shirting, denim, and accessories with styling context—no
@@ -92,7 +94,7 @@ export function AboutPage() {
             </p>
           </div>
           <div className="space-y-2">
-            <p className="editorial-label text-[#898680]">03 / PINTEREST NATIVE</p>
+            <p className="editorial-label text-[#63605B]">03 / PINTEREST NATIVE</p>
             <h2 className="font-editorial text-2xl text-[#171717]">One pin away.</h2>
             <p className="text-sm leading-relaxed text-[#30302E]">
               Dedicated outfit permalinks, tailored metadata, and vertical framing designed for
@@ -104,7 +106,7 @@ export function AboutPage() {
         {/* Newsletter */}
         <div className="grid grid-cols-1 items-center gap-8 pt-14 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <p className="editorial-label text-[#898680]">DISPATCH</p>
+            <p className="editorial-label text-[#63605B]">DISPATCH</p>
             <h2 className="mt-2 font-editorial text-3xl text-[#171717]">
               {settings.newsletter_heading}
             </h2>

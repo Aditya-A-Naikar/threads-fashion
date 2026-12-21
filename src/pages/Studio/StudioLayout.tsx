@@ -35,6 +35,7 @@ export function StudioLayout() {
   const { settings } = useSiteSettings();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   if (loading) {
     return (
@@ -49,8 +50,13 @@ export function StudioLayout() {
   }
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/studio/login', { replace: true });
+    setLogoutError('');
+    try {
+      await logout();
+      navigate('/studio/login', { replace: true });
+    } catch (err) {
+      setLogoutError(err instanceof Error ? err.message : 'Sign-out failed. Please retry.');
+    }
   };
 
   const navContent = (
@@ -96,8 +102,8 @@ export function StudioLayout() {
       <div className="space-y-3 border-t border-[#D8D1C5] p-4">
         <div className="text-xs text-[#30302E]">
           <p className="font-medium text-[#171717]">{user.display_name}</p>
-          <p className="truncate font-mono text-[10px] text-[#898680]">{user.email}</p>
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#898680]">
+          <p className="truncate font-mono text-[10px] text-[#63605B]">{user.email}</p>
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#63605B]">
             Backend: {backendMode === 'supabase' ? 'Supabase' : 'Local SQLite'}
           </p>
         </div>
@@ -118,6 +124,11 @@ export function StudioLayout() {
           >
             Sign Out <LogOut className="h-3.5 w-3.5" />
           </button>
+          {logoutError && (
+            <p role="alert" className="font-mono text-[10px] text-[#6E2530]">
+              {logoutError}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -142,7 +153,7 @@ export function StudioLayout() {
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
           <span className="font-editorial text-xl tracking-[0.14em] uppercase">STUDIO</span>
-          <Link to="/" className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#898680]">
+          <Link to="/" className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#63605B]">
             Live Site ↗
           </Link>
         </header>

@@ -9,6 +9,7 @@ import {
   fetchPublishedOutfits,
 } from '@/services/api';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { safeExternalUrl } from '@/utils/pinterest';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialImage } from '@/components/ui/EditorialImage';
 import { EditorialButton } from '@/components/ui/EditorialButton';
@@ -25,25 +26,27 @@ export function HomePage() {
     limit: 6,
   });
 
-  const { data: latestRes, isLoading: loadingLatest } = useQuery({
+  const { data: latestRes, isLoading: loadingLatest, isError: errorLatest, refetch: refetchLatest } = useQuery({
     queryKey: ['outfits', 'home-latest'],
     queryFn: () => fetchPublishedOutfits({ sort: 'newest', limit: 5 }),
   });
 
   const { data: aesthetics = [], isLoading: loadingAesthetics } = useQuery({
-    queryKey: ['aesthetics', 'home'],
+    queryKey: ['aesthetics', 'published'],
     queryFn: fetchPublishedAesthetics,
   });
 
-  const { data: indexRes, isLoading: loadingIndex } = useQuery({
+  const { data: indexRes, isLoading: loadingIndex, isError: errorIndex, refetch: refetchIndex } = useQuery({
     queryKey: ['outfits', 'home-index', indexFilters],
     queryFn: () => fetchPublishedOutfits(indexFilters),
   });
 
   const { data: featuredCollections = [] } = useQuery({
-    queryKey: ['collections', 'home-featured'],
+    queryKey: ['collections', 'featured'],
     queryFn: () => fetchPublishedCollections(true),
   });
+
+  const pinterestHref = safeExternalUrl(settings.pinterest_url);
 
   const latestOutfits = latestRes?.outfits || [];
   const leadOutfit = latestOutfits[0];
@@ -79,7 +82,7 @@ export function HomePage() {
           <div className="flex flex-col justify-between px-4 py-12 sm:px-6 lg:col-span-6 lg:border-r lg:border-[#D8D1C5] lg:px-10 lg:py-16">
             <div className="space-y-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D1C5] pb-4">
-                <span className="editorial-label text-[#898680]">
+                <span className="editorial-label text-[#63605B]">
                   {settings.hero_metadata || 'ISSUE 05 / ARCHIVE / PIN-READY EDIT'}
                 </span>
                 <span className="editorial-label text-[#6E2530]">GEN Z OUTFIT INDEX</span>
@@ -111,22 +114,22 @@ export function HomePage() {
             {/* Subtle Pinterest Editorial Callout & Index Metrics */}
             <div className="mt-14 grid grid-cols-2 gap-6 border-t border-[#D8D1C5] pt-6 sm:grid-cols-3">
               <div>
-                <p className="editorial-label text-[#898680]">CURATED FITS</p>
+                <p className="editorial-label text-[#63605B]">CURATED FITS</p>
                 <p className="mt-1 font-editorial text-2xl text-[#171717]">
                   {latestRes?.total ?? '—'} Archived
                 </p>
               </div>
               <div>
-                <p className="editorial-label text-[#898680]">AESTHETICS</p>
+                <p className="editorial-label text-[#63605B]">AESTHETICS</p>
                 <p className="mt-1 font-editorial text-2xl text-[#171717]">
                   {aesthetics.length || '—'} Styles
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <p className="editorial-label text-[#898680]">PINTEREST</p>
-                {settings.pinterest_url ? (
+                <p className="editorial-label text-[#63605B]">PINTEREST</p>
+                {pinterestHref ? (
                   <a
-                    href={settings.pinterest_url}
+                    href={pinterestHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-[#6E2530] hover:underline"
@@ -148,7 +151,7 @@ export function HomePage() {
           {/* Right Offset Visual Plate */}
           <div className="relative bg-[#EAE5DC]/40 p-4 sm:p-8 lg:col-span-6 lg:p-12">
             <div className="mx-auto max-w-lg lg:ml-auto lg:mr-0">
-              <div className="mb-3 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#898680]">
+              <div className="mb-3 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#63605B]">
                 <span>PLATE 01 / FEATURED SILHOUETTE</span>
                 <span>2:3 EDITORIAL FRAME</span>
               </div>
@@ -169,7 +172,7 @@ export function HomePage() {
                   >
                     {leadOutfit.title}
                   </Link>
-                  <span className="editorial-label shrink-0 text-[#898680]">
+                  <span className="editorial-label shrink-0 text-[#63605B]">
                     {leadOutfit.aesthetic?.name || leadOutfit.season}
                   </span>
                 </div>
@@ -184,7 +187,7 @@ export function HomePage() {
         <div className="mx-auto max-w-editorial px-4 sm:px-6 lg:px-10">
           <div className="mb-12 flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 md:flex-row md:items-end">
             <div>
-              <p className="editorial-label text-[#898680]">01 / THE LATEST EDIT</p>
+              <p className="editorial-label text-[#63605B]">01 / THE LATEST EDIT</p>
               <h2 className="mt-2 font-editorial text-4xl text-[#171717] md:text-5xl">
                 Recent silhouettes off the roll.
               </h2>
@@ -199,6 +202,17 @@ export function HomePage() {
 
           {loadingLatest ? (
             <OutfitGridSkeleton count={4} columns={3} />
+          ) : errorLatest ? (
+            <div className="border border-[#D8D1C5] bg-[#EAE5DC]/40 px-6 py-12 text-center">
+              <p className="font-editorial text-2xl text-[#171717]">Unable to load the latest edit.</p>
+              <button
+                type="button"
+                onClick={() => void refetchLatest()}
+                className="mt-4 font-mono text-xs uppercase tracking-[0.14em] text-[#6E2530] underline"
+              >
+                Retry
+              </button>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
               {leadOutfit && (
@@ -235,7 +249,7 @@ export function HomePage() {
         <div className="mx-auto max-w-editorial px-4 sm:px-6 lg:px-10">
           <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <p className="editorial-label text-[#898680]">02 / AESTHETIC DIRECTORY</p>
+              <p className="editorial-label text-[#63605B]">02 / AESTHETIC DIRECTORY</p>
               <h2 className="mt-2 font-editorial text-4xl text-[#171717] md:text-5xl">
                 Explore the aesthetics.
               </h2>
@@ -268,7 +282,7 @@ export function HomePage() {
                     <h3 className="font-editorial text-xl text-[#171717] group-hover:text-[#6E2530] sm:text-2xl">
                       {aes.name}
                     </h3>
-                    <span className="font-mono text-[10px] text-[#898680]">
+                    <span className="font-mono text-[10px] text-[#63605B]">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                   </div>
@@ -287,7 +301,7 @@ export function HomePage() {
         <div className="mx-auto max-w-editorial px-4 sm:px-6 lg:px-10">
           <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 md:flex-row md:items-end">
             <div>
-              <p className="editorial-label text-[#898680]">03 / THE OUTFIT INDEX</p>
+              <p className="editorial-label text-[#63605B]">03 / THE OUTFIT INDEX</p>
               <h2 className="mt-2 font-editorial text-4xl text-[#171717] md:text-5xl">
                 Filter by silhouette, palette &amp; mood.
               </h2>
@@ -398,6 +412,17 @@ export function HomePage() {
 
           {loadingIndex ? (
             <OutfitGridSkeleton count={6} columns={3} />
+          ) : errorIndex ? (
+            <div className="border border-[#D8D1C5] bg-[#EAE5DC]/40 px-6 py-12 text-center">
+              <p className="font-editorial text-2xl text-[#171717]">Unable to load the outfit index.</p>
+              <button
+                type="button"
+                onClick={() => void refetchIndex()}
+                className="mt-4 font-mono text-xs uppercase tracking-[0.14em] text-[#6E2530] underline"
+              >
+                Retry
+              </button>
+            </div>
           ) : (indexRes?.outfits || []).length === 0 ? (
             <div className="border border-[#D8D1C5] bg-[#EAE5DC]/40 px-6 py-12 text-center">
               <p className="font-editorial text-2xl text-[#171717]">No matching fits in this filter combination.</p>
@@ -515,7 +540,7 @@ export function HomePage() {
                         aspect="2/3"
                         imgClassName="group-hover:scale-[1.03]"
                       />
-                      <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#898680]">
+                      <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#B5B0A8]">
                         CH {String(col.chapter_number || col.display_order || 1).padStart(2, '0')} · {col.outfit_count} FITS
                       </p>
                       <h3 className="mt-0.5 font-editorial text-lg text-[#F5F2EC] group-hover:text-[#DDD3F3]">
@@ -543,8 +568,8 @@ export function HomePage() {
               2:3 and 4:5 vertical styling frames with direct one-click pinning.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              {settings.pinterest_url ? (
-                <a href={settings.pinterest_url} target="_blank" rel="noopener noreferrer">
+              {pinterestHref ? (
+                <a href={pinterestHref} target="_blank" rel="noopener noreferrer">
                   <EditorialButton variant="cherry" size="lg">
                     Visit Pinterest Profile <ArrowUpRight className="h-4 w-4" />
                   </EditorialButton>
@@ -584,7 +609,7 @@ export function HomePage() {
       <section className="py-16 lg:py-24">
         <div className="mx-auto grid max-w-editorial grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-10">
           <div className="lg:col-span-6">
-            <p className="editorial-label text-[#898680]">06 / DISPATCH</p>
+            <p className="editorial-label text-[#63605B]">06 / DISPATCH</p>
             <h2 className="mt-2 font-editorial text-4xl text-[#171717] sm:text-5xl">
               {settings.newsletter_heading || 'The weekly outfit dispatch.'}
             </h2>

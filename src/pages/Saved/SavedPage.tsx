@@ -35,7 +35,7 @@ export function SavedPage() {
 
       <div className="mx-auto max-w-editorial px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
         <div className="border-b border-[#D8D1C5] pb-8">
-          <p className="editorial-label text-[#898680]">PERSONAL MOODBOARD</p>
+          <p className="editorial-label text-[#63605B]">PERSONAL MOODBOARD</p>
           <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h1 className="font-editorial text-5xl text-[#171717] md:text-6xl">
@@ -46,7 +46,7 @@ export function SavedPage() {
                 Pinterest, or edit your rotation anytime.
               </p>
             </div>
-            <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#898680]">
+            <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#63605B]">
               {savedIds.length} {savedIds.length === 1 ? 'Saved Fit' : 'Saved Fits'}
             </span>
           </div>

@@ -20,7 +20,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="border border-[#D8D1C5] bg-[#EAE5DC]/45 px-6 py-16 text-center md:px-12">
-      <p className="editorial-label text-[#898680]">{label}</p>
+      <p className="editorial-label text-[#63605B]">{label}</p>
       <h3 className="mt-3 font-editorial text-3xl text-[#171717] md:text-4xl">{title}</h3>
       <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#30302E]">{description}</p>
       {actionLabel && onAction && (

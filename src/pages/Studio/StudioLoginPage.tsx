@@ -75,7 +75,7 @@ export function StudioLoginPage() {
               size="sm"
             />
           </Link>
-          <span className="editorial-label text-[#898680]">STUDIO ACCESS</span>
+          <span className="editorial-label text-[#63605B]">STUDIO ACCESS</span>
         </div>
 
         <div className="mx-auto my-auto w-full max-w-md border border-[#D8D1C5] bg-[#EAE5DC]/45 p-7 sm:p-10">
@@ -94,7 +94,7 @@ export function StudioLoginPage() {
               <p className="font-medium text-[#171717]">
                 Signed in as {user.email} (role: {user.role}).
               </p>
-              <p className="mt-1">Administrator role is required to open `/studio`.</p>
+              <p className="mt-1">Administrator role is required to open <code className="font-mono">/studio</code>.</p>
               <button
                 type="button"
                 onClick={() => void logout()}
@@ -155,24 +155,24 @@ export function StudioLoginPage() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#898680] hover:text-[#171717]"
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#63605B] hover:text-[#171717]"
               >
                 Reset Password
               </button>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#898680]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#63605B]">
                 Mode: {backendMode === 'supabase' ? 'Supabase' : 'Local Parity DB'}
               </span>
             </div>
           </form>
 
-          <div className="mt-6 border-t border-[#D8D1C5] pt-4 text-[11px] leading-relaxed text-[#898680]">
+          <div className="mt-6 border-t border-[#D8D1C5] pt-4 text-[11px] leading-relaxed text-[#63605B]">
             First-time setup: run <code className="font-mono text-[#171717]">npm run bootstrap-admin</code>{' '}
             locally, or promote your Supabase Auth user in <code className="font-mono text-[#171717]">public.profiles</code>.
           </div>
         </div>
 
         <div className="mx-auto w-full max-w-md pt-4 text-center">
-          <Link to="/" className="font-mono text-xs uppercase tracking-[0.14em] text-[#898680] hover:text-[#171717]">
+          <Link to="/" className="font-mono text-xs uppercase tracking-[0.14em] text-[#63605B] hover:text-[#171717]">
             ← Return to Public Site
           </Link>
         </div>

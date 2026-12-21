@@ -59,7 +59,13 @@ test('Public visibility, RLS-parity, and privilege escalation prevention', async
       'Draft outfits must not appear in public listing'
     );
     const listPage2 = await (await fetch(`${ctx.baseUrl}/api/outfits?limit=48&page=2`)).json();
-    for (const o of [...listData.outfits, ...listPage2.outfits]) {
+    const allPublicOutfits = [...listData.outfits, ...listPage2.outfits];
+    assert.equal(
+      allPublicOutfits.some((o) => o.is_published === false),
+      false,
+      'Draft outfits must not appear on any page of public listing'
+    );
+    for (const o of allPublicOutfits) {
       const diskPath = path.join(process.cwd(), 'public', o.cover_image.replace(/^\//, ''));
       assert.equal(fs.existsSync(diskPath), true, `Missing outfit image: ${o.cover_image}`);
     }
@@ -324,6 +330,161 @@ test('Newsletter, Contact, Events, and Admin CRUD + Image Upload Validation', as
     });
     assert.equal(logoutRes.status, 200);
     assert.ok(logoutRes.headers.get('set-cookie')?.includes('Max-Age=0'));
+
+    // Regression checks: malformed URL encoding, non-object JSON body, malformed settings URL/email
+    const badUriRes = await fetch(`${ctx.baseUrl}/api/outfits/%E0%A4%A`);
+    assert.equal(badUriRes.status, 400);
+
+    const badJsonShape = await fetch(`${ctx.baseUrl}/api/newsletter`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(['not', 'an', 'object']),
+    });
+    assert.equal(badJsonShape.status, 400);
+
+    const badSocialUrl = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ settings: { pinterest_url: 'javascript:alert(1)' } }),
+    });
+    assert.equal(badSocialUrl.status, 400);
+
+    const badEmptyProtocol = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ settings: { pinterest_url: 'https://' } }),
+    });
+    assert.equal(badEmptyProtocol.status, 400);
+
+    const badContactEmail = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ settings: { contact_email: 'not-an-email' } }),
+    });
+    assert.equal(badContactEmail.status, 400);
+
+    const badJsCover = await fetch(`${ctx.baseUrl}/api/admin/outfits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ title: 'Unsafe Cover', slug: 'unsafe-cover', cover_image: 'javascript:alert(1)' }),
+    });
+    assert.equal(badJsCover.status, 400);
+
+    const badProtoRelCover = await fetch(`${ctx.baseUrl}/api/admin/collections`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ title: 'Unsafe Col', slug: 'unsafe-col', cover_image: '//evil.example/x.jpg' }),
+    });
+    assert.equal(badProtoRelCover.status, 400);
+
+    const badNonStringSetting = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ settings: { brand_name: 12345 } }),
+    });
+    assert.equal(badNonStringSetting.status, 400);
+
+    // Preserve requested ordering for ?ids= lookup
+    const orderedIds = [
+      '22222222-2222-4222-8222-222222220003',
+      '22222222-2222-4222-8222-222222220001',
+      '22222222-2222-4222-8222-222222220002',
+    ];
+    const idsRes = await fetch(`${ctx.baseUrl}/api/outfits?ids=${orderedIds.join(',')}`);
+    assert.equal(idsRes.status, 200);
+    const idsData = await idsRes.json();
+    assert.deepEqual(idsData.outfits.map((o) => o.id), orderedIds);
+
+    // Massive payload returns clean HTTP 413 instead of TCP socket reset
+    const massiveRes = await fetch(`${ctx.baseUrl}/api/newsletter`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: `{"email":"${'a'.repeat(16 * 1024 * 1024)}"}`,
+    });
+    assert.equal(massiveRes.status, 413);
+
+    // Private routes send Cache-Control: no-store
+    const authMeRes = await fetch(`${ctx.baseUrl}/api/auth/me`, { headers: { Cookie: adminCookie } });
+    assert.equal(authMeRes.status, 200);
+    assert.equal(authMeRes.headers.get('cache-control'), 'no-store');
+
+    const adminOverviewRes = await fetch(`${ctx.baseUrl}/api/admin/overview`, {
+      headers: { Cookie: adminCookie },
+    });
+    assert.equal(adminOverviewRes.status, 200);
+    assert.equal(adminOverviewRes.headers.get('cache-control'), 'no-store');
+
+    // CSRF Origin checks reject cross-origin and null-origin mutating requests
+    const csrfSettings = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: adminCookie,
+        Origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ settings: { tagline: 'hijacked' } }),
+    });
+    assert.equal(csrfSettings.status, 403);
+
+    const csrfNullOrigin = await fetch(`${ctx.baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie, Origin: 'null' },
+    });
+    assert.equal(csrfNullOrigin.status, 403);
+
+    const sameOriginSettings = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: adminCookie,
+        Origin: ctx.baseUrl,
+      },
+      body: JSON.stringify({ settings: { tagline: 'Your style. Your rules. No repeats.' } }),
+    });
+    assert.equal(sameOriginSettings.status, 200);
+
+    // Save-count dedupe: repeated same-session save_action within 60s only increments once
+    const secondOutfit = (await (await fetch(`${ctx.baseUrl}/api/outfits?limit=2`)).json()).outfits[1];
+    const baselineSaves = secondOutfit.save_count;
+    await fetch(`${ctx.baseUrl}/api/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outfit_id: secondOutfit.id,
+        event_type: 'save_action',
+        anonymous_session_id: 'dedupe-sess-1',
+      }),
+    });
+    await fetch(`${ctx.baseUrl}/api/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outfit_id: secondOutfit.id,
+        event_type: 'save_action',
+        anonymous_session_id: 'dedupe-sess-1',
+      }),
+    });
+    const afterDupSaves = (await (await fetch(`${ctx.baseUrl}/api/outfits/${secondOutfit.slug}`)).json())
+      .outfit.save_count;
+    assert.equal(afterDupSaves, baselineSaves + 1, 'Duplicate save_action within 60s must not inflate save_count');
+
+    // Also blocks rapid IP inflation when session ID is rotated/omitted
+    await fetch(`${ctx.baseUrl}/api/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outfit_id: secondOutfit.id,
+        event_type: 'save_action',
+        anonymous_session_id: 'dedupe-sess-rotated',
+      }),
+    });
+    const afterRotatedSaves = (await (await fetch(`${ctx.baseUrl}/api/outfits/${secondOutfit.slug}`)).json())
+      .outfit.save_count;
+    assert.equal(
+      afterRotatedSaves,
+      baselineSaves + 1,
+      'Rapid rotated-session save_action from same IP within 60s must not inflate save_count'
+    );
   } finally {
     ctx.cleanup();
   }

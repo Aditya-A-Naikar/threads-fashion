@@ -4,6 +4,8 @@ import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialButton } from '@/components/ui/EditorialButton';
 
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 export function ContactPage() {
   const { settings } = useSiteSettings();
   const [name, setName] = useState('');
@@ -22,6 +24,10 @@ export function ContactPage() {
 
     if (!name.trim() || !email.trim() || !subject.trim() || !message.trim()) {
       setError('Please complete all required fields.');
+      return;
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -59,7 +65,7 @@ export function ContactPage() {
             </p>
             {settings.contact_email && (
               <div className="border-t border-[#D8D1C5] pt-4">
-                <p className="editorial-label text-[#898680]">DIRECT EMAIL</p>
+                <p className="editorial-label text-[#63605B]">DIRECT EMAIL</p>
                 <a
                   href={`mailto:${settings.contact_email}`}
                   className="mt-1 inline-block text-sm font-medium text-[#171717] underline"

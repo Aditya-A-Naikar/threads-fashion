@@ -39,6 +39,7 @@ export function FilterSelect({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxId = useId();
+  const optionRefs = useRef<Array<HTMLLIElement | null>>([]);
 
   const allOptions: FilterSelectOption[] = [{ value: '', label: placeholder }, ...options];
   const selectedOption = allOptions.find((opt) => opt.value === value) || allOptions[0];
@@ -67,6 +68,12 @@ export function FilterSelect({
       document.removeEventListener('keydown', handleEscape);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (open && highlightedIndex >= 0) {
+      optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open, highlightedIndex]);
 
   const openMenu = () => {
     const currentIdx = allOptions.findIndex((o) => o.value === value);
@@ -115,10 +122,11 @@ export function FilterSelect({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={label}
+        aria-label={`${label}: ${selectedOption.label}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
+        aria-activedescendant={open && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined}
         data-open={open ? 'true' : 'false'}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
@@ -128,7 +136,7 @@ export function FilterSelect({
             ? 'border-[#171717] bg-[#EAE5DC]/70 font-medium text-[#171717]'
             : isFiltered
               ? 'border-[#171717] bg-[#EAE5DC]/45 font-medium text-[#171717]'
-              : 'border-[#D8D1C5] bg-[#F5F2EC] text-[#30302E] hover:border-[#898680] hover:text-[#171717]'
+              : 'border-[#D8D1C5] bg-[#F5F2EC] text-[#30302E] hover:border-[#63605B] hover:text-[#171717]'
         )}
       >
         <span className="block truncate">{selectedOption.label}</span>
@@ -159,6 +167,10 @@ export function FilterSelect({
             return (
               <li
                 key={opt.value || '__all__'}
+                id={`${listboxId}-opt-${idx}`}
+                ref={(el) => {
+                  optionRefs.current[idx] = el;
+                }}
                 role="option"
                 aria-selected={selected}
                 onMouseEnter={() => setHighlightedIndex(idx)}

@@ -43,7 +43,7 @@ export function StudioOverviewPage() {
       <div className="space-y-10">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="editorial-label text-[#898680]">DASHBOARD / OVERVIEW</p>
+            <p className="editorial-label text-[#63605B]">DASHBOARD / OVERVIEW</p>
             <h1 className="mt-2 font-editorial text-4xl text-[#171717]">Editorial Control</h1>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -65,7 +65,7 @@ export function StudioOverviewPage() {
             <strong className="font-mono uppercase tracking-[0.12em] text-[#171717]">
               Local Parity Backend Active:
             </strong>{' '}
-            Your Studio is persisting real records to SQLite and `./uploads`. Set{' '}
+            Your Studio is persisting real records to SQLite and <code className="font-mono text-[#171717]">./uploads</code>. Set{' '}
             <code className="font-mono text-[#171717]">VITE_SUPABASE_URL</code> and{' '}
             <code className="font-mono text-[#171717]">VITE_SUPABASE_ANON_KEY</code> in{' '}
             <code className="font-mono text-[#171717]">.env</code> to switch directly to Supabase.
@@ -80,7 +80,7 @@ export function StudioOverviewPage() {
               to={card.to}
               className="border border-[#D8D1C5] bg-[#EAE5DC]/35 p-5 transition-colors hover:border-[#171717]"
             >
-              <p className="editorial-label text-[#898680]">{card.label}</p>
+              <p className="editorial-label text-[#63605B]">{card.label}</p>
               <p className="mt-3 font-editorial text-4xl text-[#171717]">{card.value}</p>
             </Link>
           ))}
@@ -129,7 +129,7 @@ export function StudioOverviewPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="truncate font-editorial text-xl text-[#171717]">{item.title}</p>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#898680]">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#63605B]">
                       /{item.slug} · {item.is_published ? 'Published' : 'Draft'}
                     </p>
                   </div>

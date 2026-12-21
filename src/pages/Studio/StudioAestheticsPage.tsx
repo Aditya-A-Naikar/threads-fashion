@@ -5,6 +5,7 @@ import { clsx } from 'clsx';
 import {
   deleteAdminAesthetic,
   fetchAdminAesthetics,
+  patchAdminAestheticFlags,
   saveAdminAesthetic,
   uploadAdminImage,
 } from '@/services/api';
@@ -34,7 +35,7 @@ export function StudioAestheticsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const { data: aesthetics = [], isLoading } = useQuery({
+  const { data: aesthetics = [], isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['admin', 'aesthetics'],
     queryFn: fetchAdminAesthetics,
   });
@@ -58,7 +59,7 @@ export function StudioAestheticsPage() {
         associated_entity_type: 'aesthetic',
         associated_entity_id: editing.id || null,
       });
-      setEditing({ ...editing, cover_image: asset.public_url });
+      setEditing((prev) => (prev ? { ...prev, cover_image: asset.public_url } : prev));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -72,12 +73,25 @@ export function StudioAestheticsPage() {
     if (!editing) return;
     setError('');
     setNotice('');
+    const cleanSlug = slugify(editing.slug || editing.name);
+    if (!editing.name.trim() || !cleanSlug) {
+      setError('Name and URL slug are required.');
+      return;
+    }
+    if (aesthetics.some((a) => a.slug === cleanSlug && a.id !== editing.id)) {
+      setError(`Slug "${cleanSlug}" already exists on another aesthetic.`);
+      return;
+    }
+    if (editing.is_published && !editing.cover_image.trim()) {
+      setError('A cover photograph is required before publishing an aesthetic.');
+      return;
+    }
     setSaving(true);
     try {
       await saveAdminAesthetic(
         {
           name: editing.name.trim(),
-          slug: slugify(editing.slug || editing.name),
+          slug: cleanSlug,
           description: editing.description.trim(),
           cover_image: editing.cover_image.trim(),
           tags: editing.tags_text
@@ -127,6 +141,17 @@ export function StudioAestheticsPage() {
 
   if (isLoading) return <PageLoader label="Loading aesthetics…" />;
 
+  if (isError) {
+    return (
+      <div className="border border-[#6E2530] bg-[#EAE5DC]/45 p-6 text-sm text-[#6E2530]">
+        <p>Unable to load aesthetics: {loadError instanceof Error ? loadError.message : 'Unknown error'}</p>
+        <button type="button" onClick={() => void refetch()} className="mt-3 font-mono text-xs underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   return (
     <>
       <SeoHead title="Aesthetics — THREADZZ Studio" description="Manage aesthetics" noIndex />
@@ -134,7 +159,7 @@ export function StudioAestheticsPage() {
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D8D1C5] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="editorial-label text-[#898680]">CONTENT / AESTHETICS</p>
+            <p className="editorial-label text-[#63605B]">CONTENT / AESTHETICS</p>
             <h1 className="mt-2 font-editorial text-4xl text-[#171717]">Aesthetic Directory</h1>
           </div>
           <EditorialButton
@@ -170,8 +195,9 @@ export function StudioAestheticsPage() {
               <div className="space-y-4 md:col-span-8">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block">Name *</label>
+                    <label htmlFor="aesthetic-name" className="editorial-label block">Name *</label>
                     <input
+                      id="aesthetic-name"
                       type="text"
                       required
                       value={editing.name}
@@ -186,8 +212,9 @@ export function StudioAestheticsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block">Slug *</label>
+                    <label htmlFor="aesthetic-slug" className="editorial-label block">Slug *</label>
                     <input
+                      id="aesthetic-slug"
                       type="text"
                       required
                       value={editing.slug}
@@ -198,8 +225,9 @@ export function StudioAestheticsPage() {
                 </div>
 
                 <div>
-                  <label className="editorial-label block">Editorial Description</label>
+                  <label htmlFor="aesthetic-description" className="editorial-label block">Editorial Description</label>
                   <textarea
+                    id="aesthetic-description"
                     rows={3}
                     value={editing.description}
                     onChange={(e) => setEditing({ ...editing, description: e.target.value })}
@@ -209,8 +237,9 @@ export function StudioAestheticsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="editorial-label block">Tags (comma-separated)</label>
+                    <label htmlFor="aesthetic-tags" className="editorial-label block">Tags (comma-separated)</label>
                     <input
+                      id="aesthetic-tags"
                       type="text"
                       value={editing.tags_text}
                       onChange={(e) => setEditing({ ...editing, tags_text: e.target.value })}
@@ -218,8 +247,9 @@ export function StudioAestheticsPage() {
                     />
                   </div>
                   <div>
-                    <label className="editorial-label block">Display Order</label>
+                    <label htmlFor="aesthetic-order" className="editorial-label block">Display Order</label>
                     <input
+                      id="aesthetic-order"
                       type="number"
                       value={editing.display_order}
                       onChange={(e) => setEditing({ ...editing, display_order: Number(e.target.value) || 0 })}
@@ -253,6 +283,7 @@ export function StudioAestheticsPage() {
                 </label>
                 <input
                   type="text"
+                  aria-label="Aesthetic cover image URL"
                   value={editing.cover_image}
                   onChange={(e) => setEditing({ ...editing, cover_image: e.target.value })}
                   placeholder="/images/..."
@@ -273,7 +304,7 @@ export function StudioAestheticsPage() {
           {aesthetics.map((aes, idx) => (
             <div key={aes.id} className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
               <div className="flex min-w-0 items-center gap-4">
-                <span className="font-mono text-xs text-[#898680] w-6">{String(idx + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-xs text-[#63605B] w-6">{String(idx + 1).padStart(2, '0')}</span>
                 <div className="w-12 shrink-0">
                   <EditorialImage src={aes.cover_image} alt={aes.name} aspect="2/3" />
                 </div>
@@ -283,7 +314,7 @@ export function StudioAestheticsPage() {
                     <span
                       className={clsx(
                         'px-2 py-0.5 font-mono text-[10px] uppercase',
-                        aes.is_published ? 'bg-[#171717] text-[#F5F2EC]' : 'border border-[#D8D1C5] text-[#898680]'
+                        aes.is_published ? 'bg-[#171717] text-[#F5F2EC]' : 'border border-[#D8D1C5] text-[#63605B]'
                       )}
                     >
                       {aes.is_published ? 'Published' : 'Hidden'}
@@ -314,9 +345,18 @@ export function StudioAestheticsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    void saveAdminAesthetic({ ...aes, is_published: !aes.is_published }, aes.id).then(refresh)
-                  }
+                  onClick={() => {
+                    setError('');
+                    if (!aes.is_published && !aes.cover_image.trim()) {
+                      setError(`Add a cover photograph before publishing "${aes.name}".`);
+                      return;
+                    }
+                    void patchAdminAestheticFlags(aes, { is_published: !aes.is_published })
+                      .then(refresh)
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : 'Unable to update aesthetic status')
+                      );
+                  }}
                   className="border border-[#D8D1C5] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
                 >
                   {aes.is_published ? 'Unpublish' : 'Publish'}

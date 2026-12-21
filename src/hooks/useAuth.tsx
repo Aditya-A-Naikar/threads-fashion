@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getCurrentUser, signInWithEmail, signOut as apiSignOut } from '@/services/api';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { AuthUser } from '@/types';
@@ -17,36 +17,61 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const requestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       const current = await getCurrentUser();
-      setUser(current);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setUser(current);
+      }
     } catch {
-      setUser(null);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setUser(null);
+      }
     } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void refresh();
-    if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange(() => {
-        void refresh();
-      });
-      return () => data.subscription.unsubscribe();
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    if (isSupabaseConfigured && supabase) {
+      let timerId: number | null = null;
+      const { data } = supabase.auth.onAuthStateChange((_event, _session) => {
+        // Defer async auth/profile fetches out of Supabase's internal auth callback lock
+        if (timerId !== null) window.clearTimeout(timerId);
+        timerId = window.setTimeout(() => {
+          void refresh();
+        }, 0);
+      });
+      return () => {
+        mountedRef.current = false;
+        if (timerId !== null) window.clearTimeout(timerId);
+        data.subscription.unsubscribe();
+      };
+    }
+    void refresh();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [refresh]);
+
   const login = async (email: string, password: string) => {
     const loggedIn = await signInWithEmail(email, password);
+    requestSeqRef.current += 1;
     setUser(loggedIn);
+    setLoading(false);
     return loggedIn;
   };
 
   const logout = async () => {
     await apiSignOut();
+    requestSeqRef.current += 1;
     setUser(null);
   };
 

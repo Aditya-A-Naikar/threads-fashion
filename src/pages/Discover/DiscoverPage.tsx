@@ -29,7 +29,7 @@ export function DiscoverPage() {
       collection: searchParams.get('collection') || '',
       tag: searchParams.get('tag') || '',
       sort: (searchParams.get('sort') as OutfitQueryParams['sort']) || 'newest',
-      page: Number(searchParams.get('page') || '1') || 1,
+      page: Math.max(1, Math.floor(Number(searchParams.get('page') || '1') || 1)),
       limit: 12,
     }),
     [searchParams]
@@ -40,12 +40,12 @@ export function DiscoverPage() {
     queryFn: () => fetchPublishedOutfits(queryParams),
   });
 
-  const updateParam = (key: string, value: string) => {
+  const updateParam = (key: string, value: string, replace = false) => {
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
     if (key !== 'page') next.delete('page');
-    setSearchParams(next);
+    setSearchParams(next, { replace });
   };
 
   const resetAllFilters = () => {
@@ -81,7 +81,7 @@ export function DiscoverPage() {
       <div className="mx-auto max-w-editorial px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
         {/* Page Header */}
         <div className="border-b border-[#D8D1C5] pb-8">
-          <p className="editorial-label text-[#898680]">OUTFIT ARCHIVE / DISCOVER</p>
+          <p className="editorial-label text-[#63605B]">OUTFIT ARCHIVE / DISCOVER</p>
           <div className="mt-3 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <h1 className="font-editorial text-5xl text-[#171717] md:text-6xl">
@@ -90,7 +90,7 @@ export function DiscoverPage() {
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#30302E]">
                 Browse Gen Z silhouettes by mood, outerwear proportion, colour palette, and season.
                 {typeof data?.total === 'number' && (
-                  <span className="ml-2 font-mono text-xs text-[#898680]">
+                  <span className="ml-2 font-mono text-xs text-[#63605B]">
                     ({data.total} {data.total === 1 ? 'fit' : 'fits'})
                   </span>
                 )}
@@ -99,7 +99,7 @@ export function DiscoverPage() {
 
             {/* Search Input */}
             <div className="relative w-full md:w-80">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#898680]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#63605B]" />
               <label htmlFor="discover-search" className="sr-only">
                 Search outfits
               </label>
@@ -107,9 +107,9 @@ export function DiscoverPage() {
                 id="discover-search"
                 type="search"
                 value={queryParams.q || ''}
-                onChange={(e) => updateParam('q', e.target.value)}
+                onChange={(e) => updateParam('q', e.target.value, true)}
                 placeholder="Search coats, city nights, denim…"
-                className="h-10 w-full border border-[#D8D1C5] bg-[#F5F2EC] pl-9 pr-3 text-sm text-[#171717] placeholder:text-[#898680] focus:border-[#171717] focus:outline-none"
+                className="h-10 w-full border border-[#D8D1C5] bg-[#F5F2EC] pl-9 pr-3 text-sm text-[#171717] placeholder:text-[#63605B] focus:border-[#171717] focus:outline-none"
               />
             </div>
           </div>
@@ -118,7 +118,7 @@ export function DiscoverPage() {
         {/* Reusable Custom Filter Dropdowns */}
         <div className="border-b border-[#D8D1C5] py-5">
           <div className="mb-3 flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 editorial-label text-[#898680]">
+            <span className="inline-flex items-center gap-2 editorial-label text-[#63605B]">
               <SlidersHorizontal className="h-3.5 w-3.5" /> Filter Archive
             </span>
             {hasActiveFilters && (
@@ -206,7 +206,7 @@ export function DiscoverPage() {
 
           {queryParams.tag && (
             <div className="mt-3 flex items-center gap-2">
-              <span className="editorial-label text-[#898680]">Active Tag:</span>
+              <span className="editorial-label text-[#63605B]">Active Tag:</span>
               <button
                 type="button"
                 onClick={() => updateParam('tag', '')}
@@ -263,7 +263,7 @@ export function DiscoverPage() {
                   >
                     Previous
                   </EditorialButton>
-                  <span className="font-mono text-xs text-[#898680]">
+                  <span className="font-mono text-xs text-[#63605B]">
                     Page {currentPage} of {totalPages}
                   </span>
                   <EditorialButton
