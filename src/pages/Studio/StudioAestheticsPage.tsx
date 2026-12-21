@@ -8,7 +8,7 @@ import {
   patchAdminAestheticFlags,
   saveAdminAesthetic,
   uploadAdminImage,
-} from '@/services/api';
+} from '@/services/adminApi';
 import { slugify } from '@/utils/slugify';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialButton } from '@/components/ui/EditorialButton';

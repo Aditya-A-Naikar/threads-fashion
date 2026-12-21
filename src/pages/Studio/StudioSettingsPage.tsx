@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import { fetchAdminCollections, saveAdminSettings, uploadAdminImage } from '@/services/api';
+import { fetchAdminCollections, saveAdminSettings, uploadAdminImage } from '@/services/adminApi';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialButton } from '@/components/ui/EditorialButton';

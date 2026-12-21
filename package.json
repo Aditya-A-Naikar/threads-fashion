@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "lint": "eslint src server scripts",
     "typecheck": "tsc -b --noEmit",
-    "test": "node --no-warnings --test tests/**/*.test.mjs && vitest run tests/utils.test.ts",
+    "test": "node --no-warnings --test tests/**/*.test.mjs && vitest run tests/utils.test.ts tests/postgrest-api.test.ts",
     "test:api": "node --no-warnings --test tests/**/*.test.mjs",
     "bootstrap-admin": "node --no-warnings scripts/bootstrap-admin.mjs",
     "generate:seo": "node --no-warnings scripts/generate-seo.mjs",

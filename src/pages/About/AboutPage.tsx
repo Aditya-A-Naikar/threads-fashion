@@ -66,6 +66,7 @@ export function AboutPage() {
                 src={settings.about_image || '/images/about-editorial.jpg'}
                 alt="Editorial still-life of denim, leather loafers, sunglasses, and camera"
                 aspect="2/3"
+                sizes="(max-width: 1024px) 100vw, 512px"
                 eager
               />
               <p className="mt-3 editorial-label text-[#63605B]">

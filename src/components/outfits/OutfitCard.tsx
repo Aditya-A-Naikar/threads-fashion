@@ -10,17 +10,21 @@ import type { Outfit } from '@/types';
 interface OutfitCardProps {
   outfit: Outfit;
   aspect?: '2/3' | '4/5' | '3/4';
+  sizes?: string;
   showDate?: boolean;
   showTags?: boolean;
   indexLabel?: string;
+  eager?: boolean;
 }
 
 export function OutfitCard({
   outfit,
   aspect = '2/3',
+  sizes,
   showDate = false,
   showTags = false,
   indexLabel,
+  eager = false,
 }: OutfitCardProps) {
   const { isSaved, toggleSave } = useSavedOutfits();
   const saved = isSaved(outfit.id);
@@ -39,6 +43,8 @@ export function OutfitCard({
             src={outfit.cover_image}
             alt={`${outfit.title} — ${outfit.aesthetic?.name || 'Gen Z outfit editorial'}`}
             aspect={aspect}
+            sizes={sizes}
+            eager={eager}
             imgClassName="group-hover:scale-[1.03]"
           />
         </Link>

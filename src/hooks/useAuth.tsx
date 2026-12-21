@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getCurrentUser, signInWithEmail, signOut as apiSignOut } from '@/services/api';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { getSupabaseClient, hasStoredSupabaseSession, isSupabaseConfigured } from '@/lib/supabase';
 import type { AuthUser } from '@/types';
 
 interface AuthContextValue {
@@ -40,21 +40,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured) {
+      const isStudioRoute =
+        typeof window !== 'undefined' && window.location.pathname.startsWith('/studio');
+      // Avoid downloading @supabase/supabase-js for anonymous visitors browsing public pages
+      if (!hasStoredSupabaseSession() && !isStudioRoute) {
+        setUser(null);
+        setLoading(false);
+        return () => {
+          mountedRef.current = false;
+        };
+      }
+
       let timerId: number | null = null;
-      const { data } = supabase.auth.onAuthStateChange((_event, _session) => {
-        // Defer async auth/profile fetches out of Supabase's internal auth callback lock
-        if (timerId !== null) window.clearTimeout(timerId);
-        timerId = window.setTimeout(() => {
-          void refresh();
-        }, 0);
-      });
+      let unsubscribe: (() => void) | null = null;
+      void getSupabaseClient()
+        .then((client) => {
+          if (!mountedRef.current || !client) {
+            if (mountedRef.current) setLoading(false);
+            return;
+          }
+          const { data } = client.auth.onAuthStateChange((_event, _session) => {
+            // Defer async auth/profile fetches out of Supabase's internal auth callback lock
+            if (timerId !== null) window.clearTimeout(timerId);
+            timerId = window.setTimeout(() => {
+              void refresh();
+            }, 0);
+          });
+          unsubscribe = () => data.subscription.unsubscribe();
+        })
+        .catch(() => {
+          if (mountedRef.current) setLoading(false);
+        });
+
       return () => {
         mountedRef.current = false;
         if (timerId !== null) window.clearTimeout(timerId);
-        data.subscription.unsubscribe();
+        unsubscribe?.();
       };
     }
+
     void refresh();
     return () => {
       mountedRef.current = false;

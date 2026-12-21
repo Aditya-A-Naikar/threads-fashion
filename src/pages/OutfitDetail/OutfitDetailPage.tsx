@@ -167,6 +167,7 @@ export function OutfitDetailPage() {
                 `${outfit.title} editorial look`
               }
               aspect="2/3"
+              sizes="(max-width: 1024px) 100vw, 600px"
               eager
             />
 
@@ -189,6 +190,7 @@ export function OutfitDetailPage() {
                       src={media.image_url}
                       alt={media.alt_text || `${outfit.title} detail ${idx + 1}`}
                       aspect="3/4"
+                      sizes="(max-width: 640px) 25vw, 120px"
                     />
                   </button>
                 ))}

@@ -6,7 +6,7 @@ import {
   fetchAdminMedia,
   updateAdminMediaAlt,
   uploadAdminImage,
-} from '@/services/api';
+} from '@/services/adminApi';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialImage } from '@/components/ui/EditorialImage';
 import { PageLoader } from '@/components/ui/LoadingStates';

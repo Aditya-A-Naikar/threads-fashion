@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
+import imageWidthsJson from '@/utils/imageWidths.json';
 
 interface EditorialImageProps {
   src: string;
@@ -9,6 +10,24 @@ interface EditorialImageProps {
   className?: string;
   imgClassName?: string;
   eager?: boolean;
+}
+
+const IMAGE_WIDTHS = imageWidthsJson as Record<string, number>;
+const RESPONSIVE_WIDTHS = [480, 768] as const;
+
+function buildLocalWebpSrcSet(src: string): string | null {
+  if (!/^\/images\/.+\.jpe?g$/i.test(src)) return null;
+  const base = src.replace(/\.jpe?g$/i, '');
+  const nativeW = IMAGE_WIDTHS[src];
+  if (!nativeW) return `${base}.webp`;
+  const candidates: string[] = [];
+  for (const w of RESPONSIVE_WIDTHS) {
+    if (w < nativeW) {
+      candidates.push(`${base}-${w}w.webp ${w}w`);
+    }
+  }
+  candidates.push(`${base}.webp ${nativeW}w`);
+  return candidates.join(', ');
 }
 
 const FALLBACK_SVG =
@@ -62,18 +81,15 @@ export function EditorialImage({
   }, [src]);
 
   const effectiveSrc = !src || errored ? FALLBACK_SVG : src;
-  // Use sibling WebP for local editorial JPEGs while preserving original .jpg files for Pinterest & fallback
-  const localWebpSrc =
-    !errored && !webpFailed && /^\/images\/.+\.jpe?g$/i.test(src)
-      ? src.replace(/\.jpe?g$/i, '.webp')
-      : null;
+  // Serve responsive sibling WebP srcset for local editorial JPEGs while preserving original .jpg files for Pinterest & fallback
+  const localWebpSrcSet = !errored && !webpFailed ? buildLocalWebpSrcSet(src) : null;
 
   const dims = INTRINSIC_DIMS[aspect];
 
   return (
     <div className={clsx('relative overflow-hidden bg-[#EAE5DC]', ASPECT_CLASSES[aspect], className)}>
       <picture className="block h-full w-full">
-        {localWebpSrc && <source srcSet={localWebpSrc} type="image/webp" sizes={sizes} />}
+        {localWebpSrcSet && <source srcSet={localWebpSrcSet} type="image/webp" sizes={sizes} />}
         <img
           ref={imgRef}
           src={effectiveSrc}
@@ -85,7 +101,7 @@ export function EditorialImage({
           fetchPriority={eager ? 'high' : 'auto'}
           onLoad={() => setLoaded(true)}
           onError={() => {
-            if (localWebpSrc) {
+            if (localWebpSrcSet) {
               setWebpFailed(true);
               return;
             }
@@ -93,8 +109,10 @@ export function EditorialImage({
             setLoaded(true);
           }}
           className={clsx(
-            'h-full w-full object-cover object-center transition-all duration-700 ease-out',
-            loaded ? 'opacity-100' : 'opacity-0',
+            'h-full w-full object-cover object-center',
+            eager
+              ? 'opacity-100 transition-transform duration-700 ease-out'
+              : clsx('transition-all duration-700 ease-out', loaded ? 'opacity-100' : 'opacity-0'),
             imgClassName
           )}
         />

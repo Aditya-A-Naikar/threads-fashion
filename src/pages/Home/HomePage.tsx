@@ -160,6 +160,7 @@ export function HomePage() {
                   src={settings.hero_image || '/images/hero-main.jpg'}
                   alt="Gen Z editorial silhouette wearing oversized charcoal wool coat and wide denim"
                   aspect="2/3"
+                  sizes="(max-width: 1024px) 100vw, 512px"
                   eager
                   imgClassName="group-hover:scale-[1.02]"
                 />
@@ -276,6 +277,7 @@ export function HomePage() {
                     src={aes.cover_image}
                     alt={`${aes.name} Gen Z fashion aesthetic`}
                     aspect={index % 3 === 1 ? '4/5' : '2/3'}
+                    sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
                     imgClassName="group-hover:scale-[1.03]"
                   />
                   <div className="mt-3 flex items-baseline justify-between gap-2">
@@ -538,6 +540,7 @@ export function HomePage() {
                         src={col.cover_image}
                         alt={col.title}
                         aspect="2/3"
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 17vw"
                         imgClassName="group-hover:scale-[1.03]"
                       />
                       <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#B5B0A8]">

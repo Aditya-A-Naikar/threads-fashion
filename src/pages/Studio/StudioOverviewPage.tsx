@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plus } from 'lucide-react';
-import { backendMode, fetchStudioOverview } from '@/services/api';
+import { backendMode } from '@/services/api';
+import { fetchStudioOverview } from '@/services/adminApi';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { EditorialButton } from '@/components/ui/EditorialButton';
 import { EditorialImage } from '@/components/ui/EditorialImage';

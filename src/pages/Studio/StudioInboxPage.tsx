@@ -9,7 +9,7 @@ import {
   fetchAdminSubscribers,
   updateAdminMessageStatus,
   updateAdminSubscriberStatus,
-} from '@/services/api';
+} from '@/services/adminApi';
 import { SeoHead } from '@/components/editorial/SeoHead';
 import { PageLoader } from '@/components/ui/LoadingStates';
 import { EmptyState } from '@/components/ui/EmptyState';

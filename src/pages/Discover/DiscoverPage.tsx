@@ -246,6 +246,7 @@ export function DiscoverPage() {
                     <OutfitCard
                       outfit={outfit}
                       aspect={idx % 2 === 0 ? '2/3' : '4/5'}
+                      eager={idx === 0}
                       showDate
                       showTags
                     />
